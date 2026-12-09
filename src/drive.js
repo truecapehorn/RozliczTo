@@ -4,18 +4,25 @@ export class GoogleDriveStore {
     this.accessToken = null;
     this.tokenExpiresAt = 0;
     this.clientId = null;
+    this.identityServicesPromise = null;
   }
 
   loadIdentityServices() {
-    return new Promise((resolve, reject) => {
-      if (globalThis.google?.accounts?.oauth2) return resolve();
-      const script = document.createElement("script");
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("Nie udało się pobrać biblioteki Google Identity."));
-      document.head.append(script);
-    });
+    if (globalThis.google?.accounts?.oauth2) return Promise.resolve();
+    if (!this.identityServicesPromise) {
+      this.identityServicesPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = () => {
+          this.identityServicesPromise = null;
+          reject(new Error("Nie udało się pobrać biblioteki Google Identity."));
+        };
+        document.head.append(script);
+      });
+    }
+    return this.identityServicesPromise;
   }
 
   async connect(clientId) {

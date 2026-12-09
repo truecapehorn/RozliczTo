@@ -84,6 +84,6 @@ Aplikacja zapisuje dane w pliku `RozliczTo.json` na Google Drive. Synchronizacja
 - połączenie rekordów według identyfikatora,
 - zapis zaktualizowanej wersji.
 
-Informacja o wcześniejszym połączeniu i ID pliku są zapamiętywane w ustawieniach aplikacji. Google Identity Services nie przechowuje tokenu dostępu po zamknięciu strony, więc po ponownym otwarciu wybierz **Synchronizuj teraz**, aby odnowić dostęp. To działanie wywołuje logowanie tylko wtedy, gdy jest potrzebny nowy token; zgoda na dostęp nie jest wymuszana ponownie. Google może poprosić o zalogowanie lub zgodę, jeśli sesja konta wygasła albo cofnięto aplikacji uprawnienia.
+Informacja o wcześniejszym połączeniu i ID pliku są zapamiętywane w ustawieniach aplikacji. Google Identity Services nie przechowuje tokenu dostępu po zamknięciu strony, więc po ponownym otwarciu dotknij komunikatu o synchronizacji u góry ekranu, aby odnowić dostęp. To działanie wywołuje logowanie tylko wtedy, gdy jest potrzebny nowy token; zgoda na dostęp nie jest wymuszana ponownie. Google może poprosić o zalogowanie lub zgodę, jeśli sesja konta wygasła albo cofnięto aplikacji uprawnienia.
 
 Do testów startowych nie jest potrzebny API key ani sekretny klucz. Do produkcji nie publikuj żadnego Client Secret w frontendowej aplikacji PWA.

@@ -36,10 +36,10 @@
             <p class="eyebrow">Finanse rodzinne</p>
             <h1 id="pageTitle">Dashboard</h1>
           </div>
-          <div class="sync-status" id="syncStatus" title="Stan synchronizacji">
+          <button class="sync-status" id="syncStatus" type="button" title="Stan synchronizacji">
             <span class="sync-dot"></span>
             <span>Tryb lokalny</span>
-          </div>
+          </button>
         </header>
 
         <section class="view active" id="dashboardView">
@@ -205,7 +205,7 @@
         <label class="field">Google OAuth Client ID
           <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
         </label>
-        <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku. Synchronizacja działa automatycznie podczas aktywnej sesji. Po ponownym otwarciu aplikacji wybierz „Synchronizuj teraz”, aby odnowić dostęp Google.</p>
+        <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku. Synchronizacja działa automatycznie podczas aktywnej sesji. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby odnowić dostęp Google.</p>
         <div class="settings-actions">
           <button class="secondary-button" id="connectGoogle" type="button">Połącz z Google Drive</button>
           <button class="secondary-button" id="syncNow" type="button">Synchronizuj teraz</button>

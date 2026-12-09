@@ -54,9 +54,10 @@ function saveData(showStatus = true) {
   }
 }
 
-function setSyncStatus(state, text) {
+function setSyncStatus(state, text, needsAuth = false) {
   const status = $("#syncStatus");
   status.classList.remove("synced", "syncing");
+  status.classList.toggle("needs-auth", needsAuth);
   if (state === "synced") status.classList.add("synced");
   if (state === "syncing") status.classList.add("syncing");
   const label = text || (state === "synced" ? "Zsynchronizowane" : state === "syncing" ? "Synchronizacja..." : "Tryb lokalny");
@@ -396,7 +397,13 @@ function setupEvents() {
 
   $("#connectGoogle").addEventListener("click", connectGoogle);
   $("#syncNow").addEventListener("click", () => syncGoogle());
-  window.addEventListener("online", scheduleAutoSync);
+  $("#syncStatus").addEventListener("click", () => {
+    if ($("#syncStatus").classList.contains("needs-auth")) syncGoogle();
+  });
+  window.addEventListener("online", () => {
+    prepareGoogleIdentity();
+    scheduleAutoSync();
+  });
   window.addEventListener("focus", scheduleAutoSync);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) scheduleAutoSync();
@@ -429,6 +436,14 @@ function scheduleAutoSync() {
   autoSyncTimer = setTimeout(() => syncGoogle({ automatic: true }), 1000);
 }
 
+function prepareGoogleIdentity() {
+  if (!settings.clientId || !navigator.onLine) return;
+  driveStore.loadIdentityServices().catch(error => {
+    setSyncStatus("local", "Google niedostępne");
+    $("#syncStatus").title = error.message;
+  });
+}
+
 function syncGoogle({ automatic = false } = {}) {
   if (syncPromise) {
     syncRequested = true;
@@ -456,9 +471,8 @@ async function performSync(automatic) {
       if (automatic) {
         setSyncStatus(
           "local",
-          settings.driveConnectedAt
-            ? "Zaloguj się ponownie, aby zsynchronizować"
-            : "Kliknij „Synchronizuj teraz”, aby połączyć Google Drive"
+          settings.driveConnectedAt ? "Zaloguj ponownie" : "Połącz Google",
+          true
         );
         return;
       }
@@ -492,7 +506,12 @@ async function performSync(automatic) {
     setSyncStatus("synced");
     if (!automatic) showToast("Dane zostały zsynchronizowane z Google Drive.");
   } catch (error) {
-    setSyncStatus("local", automatic ? "Błąd synchronizacji" : "Tryb lokalny");
+    const needsAuth = error.status === 401;
+    setSyncStatus(
+      "local",
+      needsAuth ? "Zaloguj ponownie" : automatic ? "Błąd synchronizacji" : "Tryb lokalny",
+      needsAuth
+    );
     if (automatic) $("#syncStatus").title = error.message;
     if (!automatic) showToast(error.message);
   }
@@ -547,6 +566,7 @@ function init() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
   }
+  prepareGoogleIdentity();
   scheduleAutoSync();
 }
 

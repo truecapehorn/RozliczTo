@@ -56,7 +56,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .topbar { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 .topbar h1 { margin: 2px 0 0; font-size: clamp(24px, 3vw, 34px); }
 .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.sync-status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.sync-status { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 6px; border: 0; background: transparent; color: var(--muted); font-size: 13px; }
+.sync-status.needs-auth { color: var(--primary); cursor: pointer; font-weight: 700; }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; box-shadow: 0 0 0 4px rgba(148,163,184,.12); }
 .sync-status.synced .sync-dot { background: #22a56f; }
 .sync-status.syncing .sync-dot { background: #eab308; }
@@ -177,6 +178,7 @@ dialog form { padding: 22px; }
   .topbar .eyebrow { display: none; }
   .topbar h1 { font-size: 22px; }
   .sync-status span:last-child { display: none; }
+  .sync-status.needs-auth span:last-child { display: inline; }
   .dashboard-grid { grid-template-columns: 1fr 1fr; }
   .balance-card { min-height: 150px; padding: 20px; }
   .balance-card h2 { font-size: 34px; }
