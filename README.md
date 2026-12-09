@@ -45,19 +45,25 @@ npm test
 
 ## Instalacja na urządzeniach
 
-### Windows
 
-W Microsoft Edge lub Chrome otwórz aplikację, a następnie wybierz ikonę instalacji obok paska adresu lub **Menu > Zainstaluj aplikację**.
-
-### Android
-
-W Chrome otwórz aplikację, wybierz **Menu > Dodaj do ekranu głównego** albo **Zainstaluj aplikację**.
-
-## Wdrożenie dla HTTPS
+### Wdrożenie dla HTTPS
 
 PWA oraz Google OAuth na publicznym adresie wymagają HTTPS. Bezpłatna możliwość: GitHub Pages, Cloudflare Pages lub Microsoft Azure Static Web Apps. Przed wdrożeniem ustaw własny adres jako **Authorized JavaScript origin** w Google Cloud.
 
 Podstawowa instalacja na serwerze statycznym polega na przesłaniu zawartości całego katalogu bez `node_modules` i ustawieniu `index.html` jako strony startowej.
+
+Dla **GitHub Pages** repozytorium jest na GitHubie.
+Gdy GitHub Pages nie jest jeszcze skonfigurowane. W repozytorium wejdź w Settings → Pages, w sekcji Build and deployment wybierz Deploy from a branch, gałąź master i folder /(root), a potem kliknij Save. Po publikacji strona powinna być dostępna pod adresem: `https://truecapehorn.github.io/RozliczTo/`.
+
+Ważne: dopóki nie skonfigurujesz Google Drive, dane będą zapisane osobno na każdym urządzeniu. Żeby synchronizować je między telefonem a komputerem, trzeba jeszcze skonfigurować **OAut**
+
+### Android
+
+W Chrome otwórz aplikację `https://truecapehorn.github.io/RozliczTo/`, wybierz **Menu > Dodaj do ekranu głównego** albo **Zainstaluj aplikację**.
+
+### Windows
+
+W Microsoft Edge lub Chrome otwórz aplikację, a następnie wybierz ikonę instalacji obok paska adresu lub **Menu > Zainstaluj aplikację**.
 
 ## Konfiguracja Google Drive i OAuth
 
@@ -67,7 +73,7 @@ Podstawowa instalacja na serwerze statycznym polega na przesłaniu zawartości c
 4. Utwórz OAuth 2.0 Client ID:
    - typ aplikacji: **Web application**,
    - dodaj origin: `http://localhost:4173`,
-   - dla wdrożenia dodaj origin strony publicznej, np. `https://twoja-domena.example`.
+   - dla wdrożenia dodaj origin strony publicznej, np. `https://truecapehorn.github.io`.
 5. Skopiuj identyfikator w postaci `xxxx.apps.googleusercontent.com`.
 6. W aplikacji otwórz **⚙ Ustawienia**, wklej Client ID i wybierz **Połącz z Google Drive**.
 7. Zatwierdź uprawnienie do zarządzania plikami utworzonymi przez tę aplikację.
