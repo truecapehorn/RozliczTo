@@ -33,6 +33,19 @@ export function operationBalance(operations) {
   return operations.reduce((sum, item) => sum + (item.type === "payment" ? item.amountCents : -item.amountCents), 0);
 }
 
+export function entitiesWithOutstandingBalance(operations) {
+  const balances = new Map();
+  operations.forEach(item => {
+    const entity = typeof item.entity === "string" && item.entity.trim() ? item.entity.trim() : "Nieprzypisane";
+    const change = item.type === "payment" ? item.amountCents : -item.amountCents;
+    balances.set(entity, (balances.get(entity) || 0) + change);
+  });
+  return [...balances]
+    .filter(([, balance]) => balance !== 0)
+    .map(([entity]) => entity)
+    .sort((a, b) => a.localeCompare(b, "pl"));
+}
+
 export function getPeriodRange(cycle, offset = 0, date = new Date()) {
   if (cycle === "all") return null;
   const year = date.getFullYear();

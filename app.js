@@ -2,6 +2,7 @@ import {
   centsToMoney,
   createId,
   defaultData,
+  entitiesWithOutstandingBalance,
   filterOperations,
   formatMoney,
   getPeriodRange,
@@ -125,10 +126,7 @@ function renderDashboard() {
   $("#periodReturns").textContent = formatMoney(returns);
   $("#dashboardMonth").textContent = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(new Date());
 
-  const entities = [...new Set([
-    ...data.operations.map(entityName),
-    ...data.standingOrders.map(entityName)
-  ])].sort((a, b) => a.localeCompare(b, "pl"));
+  const entities = entitiesWithOutstandingBalance(data.operations);
   $("#entityCount").textContent = entities.length;
   $("#entitySummary").innerHTML = entities.map(entity => {
     const entityOperations = data.operations.filter(item => entityName(item) === entity);
@@ -175,10 +173,7 @@ function entityName(item) {
 function renderEntityOptions() {
   const select = $("#entityFilter");
   const selected = select.value;
-  const entities = [...new Set([
-    ...data.operations.map(entityName),
-    ...data.standingOrders.map(entityName)
-  ])].sort((a, b) => a.localeCompare(b, "pl"));
+  const entities = entitiesWithOutstandingBalance(data.operations);
   select.innerHTML = `<option value="">Wszystkie osoby i projekty</option>${entities.map(entity =>
     `<option value="${escapeHtml(entity)}">${escapeHtml(entity)}</option>`
   ).join("")}`;

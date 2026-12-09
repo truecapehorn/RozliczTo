@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  entitiesWithOutstandingBalance,
   filterOperations,
   getPeriodRange,
   mergeData,
@@ -23,6 +24,17 @@ test("operationBalance subtracts returns", () => {
     { type: "return", amountCents: 30000 }
   ];
   assert.equal(operationBalance(operations), 75000);
+});
+
+test("entities with zero balances are excluded from active balance summaries", () => {
+  const operations = [
+    { entity: "Anna", type: "payment", amountCents: 5000 },
+    { entity: "Anna", type: "return", amountCents: 5000 },
+    { entity: "Projekt", type: "payment", amountCents: 8000 },
+    { type: "payment", amountCents: 1000 }
+  ];
+
+  assert.deepEqual(entitiesWithOutstandingBalance(operations), ["Nieprzypisane", "Projekt"]);
 });
 
 test("monthly filter selects only current month", () => {
