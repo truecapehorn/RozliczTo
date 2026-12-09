@@ -100,7 +100,7 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Data</th><th>Osoba / projekt</th><th>Opis</th><th>Typ</th><th class="align-right">Kwota</th></tr></thead>
+                <thead><tr><th>Data</th><th>Nazwa</th><th>Opis</th><th>Typ</th><th class="align-right">Kwota</th></tr></thead>
                 <tbody id="recentOperations"></tbody>
               </table>
               <div class="empty-state" id="recentEmpty">Brak operacji. Dodaj pierwszą opłatę.</div>
@@ -112,9 +112,9 @@
           <div class="panel">
             <div class="operations-toolbar">
               <div class="operations-filters">
-                <label class="filter-field">Osoba / projekt
-                  <select id="entityFilter" aria-label="Filtruj po osobie lub projekcie">
-                    <option value="">Wszystkie osoby i projekty</option>
+                <label class="filter-field"><span>Nazwa</span>
+                  <select id="entityFilter" aria-label="Filtruj po nazwie">
+                    <option value="">Wszystkie</option>
                   </select>
                 </label>
                 <div class="segmented" id="cycleControl" aria-label="Wybierz cykl">
@@ -140,7 +140,7 @@
 
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Data</th><th>Osoba / projekt</th><th>Opis</th><th>Typ</th><th class="align-right">Kwota</th><th></th></tr></thead>
+                <thead><tr><th>Data</th><th>Nazwa</th><th>Opis</th><th>Typ</th><th class="align-right">Kwota</th><th></th></tr></thead>
                 <tbody id="operationsTable"></tbody>
               </table>
               <div class="empty-state" id="operationsEmpty">Brak operacji w tym okresie.</div>
@@ -180,7 +180,7 @@
           <datalist id="descriptionSuggestions"></datalist>
           <datalist id="entitySuggestions"></datalist>
         </label>
-        <label class="field">Osoba / projekt
+        <label class="field">Nazwa
           <input id="operationEntity" list="entitySuggestions" maxlength="80" required placeholder="np. Jan lub remont kuchni" />
           <datalist id="entitySuggestions"></datalist>
         </label>
@@ -204,7 +204,7 @@
           <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit" formnovalidate>×</button>
         </div>
         <input type="hidden" id="standingId" />
-        <label class="field">Osoba / projekt
+        <label class="field">Nazwa
           <input id="standingEntity" list="entitySuggestions" maxlength="80" required placeholder="np. Jan lub remont kuchni" />
         </label>
         <label class="field">Opis

@@ -237,6 +237,8 @@ dialog form { padding: 22px; }
   th, td { padding: 12px 14px; }
   .operations-toolbar { padding: 10px; }
   .operations-filters { align-items: stretch; flex-direction: column; }
+  .filter-field > span { display: none; }
+  .filter-field { display: block; }
   .segmented { width: 100%; overflow-x: auto; }
   .segmented button { flex: 1; white-space: nowrap; }
   .toolbar-actions {

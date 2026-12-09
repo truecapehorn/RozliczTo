@@ -174,7 +174,7 @@ function renderEntityOptions() {
   const select = $("#entityFilter");
   const selected = select.value;
   const entities = entitiesWithOutstandingBalance(data.operations);
-  select.innerHTML = `<option value="">Wszystkie osoby i projekty</option>${entities.map(entity =>
+  select.innerHTML = `<option value="">Wszystkie</option>${entities.map(entity =>
     `<option value="${escapeHtml(entity)}">${escapeHtml(entity)}</option>`
   ).join("")}`;
   select.value = entities.includes(selected) ? selected : "";
@@ -192,7 +192,7 @@ function renderOperations() {
   $("#filteredReturns").textContent = formatMoney(returns);
   $("#filteredBalance").textContent = formatMoney(operationBalance(operations));
   $("#periodLabel").textContent = periodLabel(cycle, periodOffset);
-  $("#printHeading").textContent = `${selectedEntity || "Wszystkie osoby i projekty"} · ${periodLabel(cycle, periodOffset)}`;
+  $("#printHeading").textContent = `${selectedEntity || "Wszystkie"} · ${periodLabel(cycle, periodOffset)}`;
 
   $("#operationsTable").innerHTML = operations.map(item => {
     const isPayment = item.type === "payment";
