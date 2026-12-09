@@ -197,13 +197,31 @@ dialog form { padding: 22px; }
 }
 
 @media (max-width: 620px) {
+  body {
+    min-height: 100dvh;
+  }
   .topbar { align-items: center; }
   .topbar .eyebrow { display: none; }
   .topbar h1 { font-size: 22px; }
   .sync-status span:last-child { display: none; }
   .sync-status.needs-auth span:last-child { display: inline; }
+  .main-content {
+    padding: 10px 10px calc(28px + env(safe-area-inset-bottom));
+  }
+  .topbar {
+    min-height: 48px;
+    margin-bottom: 14px;
+  }
+  .menu-button,
+  .icon-button,
+  .quick-actions button,
+  .toolbar-actions button {
+    min-height: 44px;
+  }
   .dashboard-grid { grid-template-columns: 1fr 1fr; }
   .dashboard-intro { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .dashboard-intro > div { width: 100%; }
+  .dashboard-month { width: 100%; text-align: center; }
   .balance-card { min-height: 150px; padding: 20px; }
   .balance-card h2 { font-size: 34px; }
   .balance-icon { width: 54px; height: 54px; border-radius: 16px; font-size: 32px; }
@@ -211,12 +229,39 @@ dialog form { padding: 22px; }
   .stat-card h3 { font-size: 22px; }
   .quick-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .quick-actions button { min-height: 48px; }
+  .panel-header h2 { font-size: 18px; }
+  .panel-header .text-button {
+    min-height: 44px;
+  }
   .panel-header { padding: 14px 16px; }
   th, td { padding: 12px 14px; }
   .operations-toolbar { padding: 10px; }
   .operations-filters { align-items: stretch; flex-direction: column; }
   .segmented { width: 100%; overflow-x: auto; }
   .segmented button { flex: 1; white-space: nowrap; }
+  .toolbar-actions {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  .toolbar-actions #exportPdf {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 6px 0 0;
+  }
+  .filter-field select,
+  .field input,
+  .field select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  dialog {
+    width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+  }
+  dialog form {
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+  }
   .period-summary div { padding: 14px 10px; }
   .period-summary strong { font-size: 14px; }
   .standing-grid { grid-template-columns: 1fr; }
