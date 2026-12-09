@@ -228,7 +228,13 @@ function navigate(view) {
   const titles = { dashboard: "Dashboard", operations: "Operacje", standing: "Zlecenia stałe" };
   $("#pageTitle").textContent = titles[view];
   $(`#${view}View`).classList.add("active");
-  $(".sidebar").classList.remove("open");
+  setSidebarOpen(false);
+}
+
+function setSidebarOpen(isOpen) {
+  $(".sidebar").classList.toggle("open", isOpen);
+  $("#sidebarBackdrop").classList.toggle("visible", isOpen);
+  $("#menuButton").setAttribute("aria-expanded", String(isOpen));
 }
 
 function applyTheme(theme) {
@@ -241,7 +247,10 @@ function setupEvents() {
   $("#themeButton").addEventListener("click", () => {
     applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   });
-  $("#menuButton").addEventListener("click", () => $(".sidebar").classList.toggle("open"));
+  $("#menuButton").addEventListener("click", () => {
+    setSidebarOpen(!$(".sidebar").classList.contains("open"));
+  });
+  $("#sidebarBackdrop").addEventListener("click", () => setSidebarOpen(false));
   $("#settingsButton").addEventListener("click", () => {
     $("#clientId").value = settings.clientId || "";
     $("#settingsDialog").showModal();

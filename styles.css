@@ -52,6 +52,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .sidebar-actions .icon-button { color: #fff; border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.06); }
 
 .main-content { min-width: 0; padding: 26px clamp(20px, 4vw, 56px) 48px; }
+.sidebar-backdrop { display: none; }
 .topbar { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 .topbar h1 { margin: 2px 0 0; font-size: clamp(24px, 3vw, 34px); }
 .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
@@ -160,6 +161,7 @@ dialog form { padding: 22px; }
   .app-shell { grid-template-columns: 1fr; }
   .sidebar { position: fixed; z-index: 10; left: 0; transform: translateX(-100%); transition: .2s ease; box-shadow: 20px 0 50px rgba(0,0,0,.18); }
   .sidebar.open { transform: translateX(0); }
+  .sidebar-backdrop.visible { display: block; position: fixed; z-index: 9; inset: 0; min-height: 0; border: 0; border-radius: 0; background: rgba(8,14,25,.4); }
   .main-content { padding: 18px 16px 40px; }
   .menu-button { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
   .dashboard-grid { grid-template-columns: 1fr 1fr; }

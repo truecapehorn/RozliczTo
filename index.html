@@ -27,10 +27,11 @@
           <button class="icon-button" id="settingsButton" type="button" title="Ustawienia" aria-label="Ustawienia">⚙</button>
         </div>
       </aside>
+      <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Zamknij menu"></button>
 
       <main class="main-content">
         <header class="topbar">
-          <button class="menu-button" id="menuButton" type="button" aria-label="Menu">☰</button>
+          <button class="menu-button" id="menuButton" type="button" aria-label="Menu" aria-expanded="false">☰</button>
           <div>
             <p class="eyebrow">Finanse rodzinne</p>
             <h1 id="pageTitle">Dashboard</h1>
@@ -141,7 +142,7 @@
       <form method="dialog" id="operationForm">
         <div class="dialog-header">
           <div><p class="eyebrow">Nowa pozycja</p><h2 id="operationDialogTitle">Dodaj opłatę</h2></div>
-          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit">×</button>
+          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit" formnovalidate>×</button>
         </div>
         <input type="hidden" id="operationId" />
         <fieldset class="type-picker" id="operationType">
@@ -159,7 +160,7 @@
           <input id="operationDate" type="date" required />
         </label>
         <div class="dialog-actions">
-          <button class="secondary-button" value="cancel" type="submit">Anuluj</button>
+          <button class="secondary-button" value="cancel" type="submit" formnovalidate>Anuluj</button>
           <button class="primary-button" id="saveOperation" value="default" type="submit">Zapisz</button>
         </div>
       </form>
@@ -169,7 +170,7 @@
       <form method="dialog" id="standingForm">
         <div class="dialog-header">
           <div><p class="eyebrow">Zlecenie stałe</p><h2 id="standingDialogTitle">Dodaj zlecenie</h2></div>
-          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit">×</button>
+          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit" formnovalidate>×</button>
         </div>
         <input type="hidden" id="standingId" />
         <label class="field">Opis
@@ -189,7 +190,7 @@
           </select>
         </label>
         <div class="dialog-actions">
-          <button class="secondary-button" value="cancel" type="submit">Anuluj</button>
+          <button class="secondary-button" value="cancel" type="submit" formnovalidate>Anuluj</button>
           <button class="primary-button" id="saveStanding" value="default" type="submit">Zapisz</button>
         </div>
       </form>
@@ -199,7 +200,7 @@
       <form method="dialog" id="settingsForm">
         <div class="dialog-header">
           <div><p class="eyebrow">Synchronizacja i dane</p><h2>Ustawienia</h2></div>
-          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit">×</button>
+          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit" formnovalidate>×</button>
         </div>
         <label class="field">Google OAuth Client ID
           <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
