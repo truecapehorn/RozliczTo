@@ -76,6 +76,7 @@ Aplikacja zapisuje dane w pliku `RozliczTo.json` na Google Drive. Synchronizacja
 
 - automatyczne pobranie danych po uruchomieniu, po powrocie do aplikacji lub połączenia z internetem,
 - automatyczny zapis po zmianie danych,
+- zapisywanie informacji o usuniętych rekordach, aby synchronizacja nie przywracała ich z innego urządzenia,
 - wyszukanie pliku po nazwie,
 - utworzenie pliku, jeśli nie istnieje,
 - pobranie danych,

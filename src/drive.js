@@ -65,7 +65,13 @@ export class GoogleDriveStore {
       method: "POST",
       body: JSON.stringify({ name: "RozliczTo.json", mimeType: "application/json" })
     });
-    await this.writeFile(create.id, { version: 1, operations: [], standingOrders: [], updatedAt: new Date().toISOString() });
+    await this.writeFile(create.id, {
+      version: 1,
+      operations: [],
+      standingOrders: [],
+      deletedRecords: [],
+      updatedAt: new Date().toISOString()
+    });
     return create.id;
   }
 

@@ -5,6 +5,7 @@ import {
   filterOperations,
   formatMoney,
   getPeriodRange,
+  mergeData,
   moneyToCents,
   normalizeData,
   operationBalance,
@@ -199,20 +200,6 @@ function openStanding(order = null) {
   setTimeout(() => $("#standingDescription").focus(), 50);
 }
 
-function mergeData(local, cloud) {
-  const mergeById = (a, b) => {
-    const map = new Map();
-    [...a, ...b].forEach(item => map.set(item.id, item));
-    return [...map.values()];
-  };
-  return normalizeData({
-    version: 1,
-    operations: mergeById(local.operations, cloud.operations),
-    standingOrders: mergeById(local.standingOrders, cloud.standingOrders),
-    updatedAt: new Date().toISOString()
-  });
-}
-
 function nextDate(dateString, frequency) {
   const date = new Date(`${dateString}T12:00:00`);
   const add = frequency === "quarterly" ? 3 : frequency === "yearly" ? 12 : 1;
@@ -344,9 +331,17 @@ function setupEvents() {
       if (operation) openOperation(operation.type, operation);
     }
     if (deleteButton && confirm("Usunąć tę operację?")) {
-      data.operations = data.operations.filter(item => item.id !== deleteButton.dataset.deleteOperation);
-      saveData();
-      showToast("Operacja została usunięta.");
+      const operation = data.operations.find(item => item.id === deleteButton.dataset.deleteOperation);
+      if (operation) {
+        data.deletedRecords = [...data.deletedRecords, {
+          collection: "operations",
+          id: operation.id,
+          deletedAt: new Date().toISOString()
+        }];
+        data.operations = data.operations.filter(item => item.id !== operation.id);
+        saveData();
+        showToast(`Usunięto operację: ${operation.description}.`);
+      }
     }
   });
 
@@ -377,9 +372,17 @@ function setupEvents() {
       if (order) openStanding(order);
     }
     if (deleteButton && confirm("Usunąć to zlecenie stałe?")) {
-      data.standingOrders = data.standingOrders.filter(item => item.id !== deleteButton.dataset.deleteStanding);
-      saveData();
-      showToast("Zlecenie zostało usunięte.");
+      const order = data.standingOrders.find(item => item.id === deleteButton.dataset.deleteStanding);
+      if (order) {
+        data.deletedRecords = [...data.deletedRecords, {
+          collection: "standingOrders",
+          id: order.id,
+          deletedAt: new Date().toISOString()
+        }];
+        data.standingOrders = data.standingOrders.filter(item => item.id !== order.id);
+        saveData();
+        showToast(`Usunięto zlecenie: ${order.description}.`);
+      }
     }
   });
 
@@ -456,15 +459,17 @@ async function performSync(automatic) {
       cloudData = normalizeData(JSON.parse(cloudText));
     }
     data = mergeData(data, cloudData);
-    const cloudRecords = JSON.stringify({
+    const cloudSnapshot = JSON.stringify({
       operations: cloudData.operations,
-      standingOrders: cloudData.standingOrders
+      standingOrders: cloudData.standingOrders,
+      deletedRecords: cloudData.deletedRecords
     });
-    const mergedRecords = JSON.stringify({
+    const mergedSnapshot = JSON.stringify({
       operations: data.operations,
-      standingOrders: data.standingOrders
+      standingOrders: data.standingOrders,
+      deletedRecords: data.deletedRecords
     });
-    if (mergedRecords !== cloudRecords) {
+    if (mergedSnapshot !== cloudSnapshot) {
       await driveStore.writeFile(fileId, data);
     }
     saveData(false);

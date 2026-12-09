@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   filterOperations,
   getPeriodRange,
+  mergeData,
   moneyToCents,
+  normalizeData,
   operationBalance,
   periodLabel
 } from "../src/core.js";
@@ -42,4 +44,54 @@ test("quarter range covers three months", () => {
 test("periodLabel is Polish and human readable", () => {
   assert.equal(periodLabel("yearly", 0, new Date(2026, 5, 1)), "2026");
   assert.match(periodLabel("monthly", 0, new Date(2026, 5, 1)), /2026/);
+});
+
+test("normalizeData adds empty deletion metadata to older data", () => {
+  assert.deepEqual(normalizeData({ operations: [], standingOrders: [] }).deletedRecords, []);
+});
+
+test("mergeData does not restore records deleted locally", () => {
+  const operation = { id: "operation-1", description: "Prąd" };
+  const merged = mergeData({
+    operations: [],
+    standingOrders: [],
+    deletedRecords: [{ collection: "operations", id: operation.id, deletedAt: "2026-12-09T10:00:00Z" }]
+  }, {
+    operations: [operation],
+    standingOrders: [],
+    deletedRecords: []
+  });
+
+  assert.deepEqual(merged.operations, []);
+  assert.equal(merged.deletedRecords.length, 1);
+});
+
+test("mergeData applies deletion metadata received from cloud", () => {
+  const operation = { id: "operation-1", description: "Prąd" };
+  const merged = mergeData({
+    operations: [operation],
+    standingOrders: [],
+    deletedRecords: []
+  }, {
+    operations: [],
+    standingOrders: [],
+    deletedRecords: [{ collection: "operations", id: operation.id, deletedAt: "2026-12-09T10:00:00Z" }]
+  });
+
+  assert.deepEqual(merged.operations, []);
+});
+
+test("mergeData only deletes a record from its matching collection", () => {
+  const merged = mergeData({
+    operations: [{ id: "shared-id" }],
+    standingOrders: [{ id: "shared-id" }],
+    deletedRecords: [{ collection: "operations", id: "shared-id", deletedAt: "2026-12-09T10:00:00Z" }]
+  }, {
+    operations: [],
+    standingOrders: [],
+    deletedRecords: []
+  });
+
+  assert.deepEqual(merged.operations, []);
+  assert.deepEqual(merged.standingOrders, [{ id: "shared-id" }]);
 });

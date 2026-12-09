@@ -80,7 +80,7 @@ export function periodLabel(cycle, offset = 0, date = new Date()) {
 }
 
 export function defaultData() {
-  return { version: 1, operations: [], standingOrders: [], updatedAt: new Date().toISOString() };
+  return { version: 1, operations: [], standingOrders: [], deletedRecords: [], updatedAt: new Date().toISOString() };
 }
 
 export function normalizeData(data) {
@@ -90,7 +90,38 @@ export function normalizeData(data) {
     version: 1,
     operations: Array.isArray(data.operations) ? data.operations : [],
     standingOrders: Array.isArray(data.standingOrders) ? data.standingOrders : [],
+    deletedRecords: Array.isArray(data.deletedRecords)
+      ? data.deletedRecords.filter(record =>
+        record
+        && typeof record.id === "string"
+        && ["operations", "standingOrders"].includes(record.collection)
+      )
+      : [],
     updatedAt: data.updatedAt || base.updatedAt
+  };
+}
+
+export function mergeData(local, cloud) {
+  const localData = normalizeData(local);
+  const cloudData = normalizeData(cloud);
+  const deletionMap = new Map();
+  [...localData.deletedRecords, ...cloudData.deletedRecords].forEach(record => {
+    deletionMap.set(`${record.collection}:${record.id}`, record);
+  });
+  const deletedRecords = [...deletionMap.values()];
+  const isDeleted = (collection, item) => deletionMap.has(`${collection}:${item.id}`);
+  const mergeById = (collection, localItems, cloudItems) => {
+    const itemsById = new Map();
+    [...localItems, ...cloudItems].forEach(item => itemsById.set(item.id, item));
+    return [...itemsById.values()].filter(item => !isDeleted(collection, item));
+  };
+
+  return {
+    version: 1,
+    operations: mergeById("operations", localData.operations, cloudData.operations),
+    standingOrders: mergeById("standingOrders", localData.standingOrders, cloudData.standingOrders),
+    deletedRecords,
+    updatedAt: new Date().toISOString()
   };
 }
 
