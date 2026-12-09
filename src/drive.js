@@ -54,10 +54,21 @@ export class GoogleDriveStore {
     );
   }
 
-  async findOrCreateFile() {
+  async findOrCreateFile(preferredFileId) {
+    if (preferredFileId) {
+      try {
+        const file = await this.request(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(preferredFileId)}?fields=id,name,trashed`
+        );
+        if (file.name === "RozliczTo.json" && !file.trashed) return file.id;
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
+    }
+
     const query = "name='RozliczTo.json' and trashed=false";
     const search = await this.request(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,modifiedTime)&spaces=drive`
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,modifiedTime)&spaces=drive&orderBy=modifiedTime%20desc`
     );
     if (search.files?.length) return search.files[0].id;
 
@@ -100,7 +111,9 @@ export class GoogleDriveStore {
         this.accessToken = null;
         this.tokenExpiresAt = 0;
       }
-      throw new Error(`Google Drive: ${response.status} ${message}`);
+      const error = new Error(`Google Drive: ${response.status} ${message}`);
+      error.status = response.status;
+      throw error;
     }
     return returnText ? response.text() : response.json();
   }

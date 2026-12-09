@@ -450,7 +450,7 @@ async function performSync(automatic) {
     if (!driveStore.hasValidToken(settings.clientId)) {
       await driveStore.connect(settings.clientId);
     }
-    const fileId = await driveStore.findOrCreateFile();
+    const fileId = await driveStore.findOrCreateFile(settings.driveFileId);
     settings.driveFileId = fileId;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     const cloudText = await driveStore.readFile(fileId);

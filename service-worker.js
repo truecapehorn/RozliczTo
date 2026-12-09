@@ -1,4 +1,4 @@
-const CACHE_NAME = "rozliczto-v1";
+const CACHE_NAME = "rozliczto-v2";
 const ASSETS = [
   "./",
   "./index.html",

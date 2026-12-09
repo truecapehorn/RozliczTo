@@ -37,3 +37,16 @@ test("Google token request does not force the consent screen", async () => {
     }
   }
 });
+
+test("findOrCreateFile reuses the saved Drive file ID", async () => {
+  const store = new GoogleDriveStore();
+  const requestedUrls = [];
+  store.request = async url => {
+    requestedUrls.push(url);
+    return { id: "saved-file-id", name: "RozliczTo.json", trashed: false };
+  };
+
+  assert.equal(await store.findOrCreateFile("saved-file-id"), "saved-file-id");
+  assert.equal(requestedUrls.length, 1);
+  assert.match(requestedUrls[0], /\/files\/saved-file-id\?/);
+});
