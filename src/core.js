@@ -57,11 +57,11 @@ export function getPeriodRange(cycle, offset = 0, date = new Date()) {
   return { start: dateToISO(start), end: dateToISO(end) };
 }
 
-export function filterOperations(operations, cycle, offset = 0, date = new Date()) {
+export function filterOperations(operations, cycle, offset = 0, date = new Date(), entityName = "") {
   const range = getPeriodRange(cycle, offset, date);
-  if (!range) return [...operations].sort((a, b) => b.date.localeCompare(a.date));
   return operations
-    .filter(item => item.date >= range.start && item.date <= range.end)
+    .filter(item => (!entityName || (item.entity || "Nieprzypisane") === entityName)
+      && (!range || (item.date >= range.start && item.date <= range.end)))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -86,10 +86,15 @@ export function defaultData() {
 export function normalizeData(data) {
   const base = defaultData();
   if (!data || typeof data !== "object") return base;
+  const normalizeEntities = items => items.map(item => {
+    if (!item || typeof item !== "object") return item;
+    const entity = typeof item.entity === "string" ? item.entity.trim() : "";
+    return { ...item, entity: entity || "Nieprzypisane" };
+  });
   return {
     version: 1,
-    operations: Array.isArray(data.operations) ? data.operations : [],
-    standingOrders: Array.isArray(data.standingOrders) ? data.standingOrders : [],
+    operations: Array.isArray(data.operations) ? normalizeEntities(data.operations) : [],
+    standingOrders: Array.isArray(data.standingOrders) ? normalizeEntities(data.standingOrders) : [],
     deletedRecords: Array.isArray(data.deletedRecords)
       ? data.deletedRecords.filter(record =>
         record

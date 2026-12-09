@@ -26,6 +26,8 @@ Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych kon
 - `server.js` — lokalny serwer deweloperski,
 - `tests/core.test.js` — testy logiki.
 
+Każda operacja i płatność cykliczna może być przypisana do osoby lub projektu. Dashboard pokazuje osobne salda, a filtr w sekcji **Operacje** ogranicza również zestaw danych drukowany lub zapisywany jako PDF. Starsze wpisy bez przypisania są zachowane jako **Nieprzypisane**.
+
 ## Uruchomienie na Windows
 
 Wymagane jest Node.js 18 lub nowszy.

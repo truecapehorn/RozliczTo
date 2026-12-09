@@ -118,15 +118,37 @@ function renderDashboard() {
       ? "Saldo po uwzględnieniu zwrotów"
       : "Brak zaległych opłat";
 
-  const ring = $(".balance-ring");
-  ring.style.setProperty("--ring", `${Math.min(100, Math.max(0, balance / 1000 * 100))}%`);
-  $("#balancePercent").textContent = `${Math.round(Math.min(100, Math.max(0, balance / 1000 * 100)))}%`;
-
   const current = filterOperations(data.operations, "monthly", 0);
   const payments = current.filter(item => item.type === "payment").reduce((sum, item) => sum + item.amountCents, 0);
   const returns = current.filter(item => item.type === "return").reduce((sum, item) => sum + item.amountCents, 0);
   $("#periodPayments").textContent = formatMoney(payments);
   $("#periodReturns").textContent = formatMoney(returns);
+  $("#dashboardMonth").textContent = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(new Date());
+
+  const entities = [...new Set([
+    ...data.operations.map(entityName),
+    ...data.standingOrders.map(entityName)
+  ])].sort((a, b) => a.localeCompare(b, "pl"));
+  $("#entityCount").textContent = entities.length;
+  $("#entitySummary").innerHTML = entities.map(entity => {
+    const entityOperations = data.operations.filter(item => entityName(item) === entity);
+    const entityBalance = operationBalance(entityOperations);
+    const monthlyOperations = current.filter(item => entityName(item) === entity);
+    const monthlyPayments = monthlyOperations.filter(item => item.type === "payment")
+      .reduce((sum, item) => sum + item.amountCents, 0);
+    const monthlyReturns = monthlyOperations.filter(item => item.type === "return")
+      .reduce((sum, item) => sum + item.amountCents, 0);
+    return `<button class="entity-card" type="button" data-filter-entity="${escapeHtml(entity)}">
+      <span class="entity-card-icon" aria-hidden="true">${escapeHtml(entity.slice(0, 1).toUpperCase())}</span>
+      <span class="entity-card-name">${escapeHtml(entity)}</span>
+      <span class="entity-card-balance">${formatMoney(entityBalance)}</span>
+      <span class="entity-card-caption">saldo do rozliczenia</span>
+      <span class="entity-card-detail"><span>Opłaty w tym miesiącu</span><strong>${formatMoney(monthlyPayments)}</strong></span>
+      <span class="entity-card-detail"><span>Zwroty w tym miesiącu</span><strong>${formatMoney(monthlyReturns)}</strong></span>
+      <span class="entity-card-link">Zobacz operacje <span aria-hidden="true">→</span></span>
+    </button>`;
+  }).join("");
+  $("#entityEmpty").classList.toggle("visible", entities.length === 0);
 
   const recent = [...data.operations].sort((a, b) =>
     b.date.localeCompare(a.date) || String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
@@ -139,25 +161,49 @@ function operationRow(item) {
   const isPayment = item.type === "payment";
   return `<tr>
     <td>${formatDate(item.date)}</td>
+    <td>${escapeHtml(entityName(item))}</td>
     <td><strong>${escapeHtml(item.description)}</strong></td>
     <td><span class="type-pill ${item.type}">${isPayment ? "Opłata" : "Zwrot"}</span></td>
     <td class="align-right ${isPayment ? "amount-positive" : "amount-negative"}">${isPayment ? "+" : "-"}${formatMoney(item.amountCents)}</td>
   </tr>`;
 }
 
+function entityName(item) {
+  return typeof item.entity === "string" && item.entity.trim() ? item.entity.trim() : "Nieprzypisane";
+}
+
+function renderEntityOptions() {
+  const select = $("#entityFilter");
+  const selected = select.value;
+  const entities = [...new Set([
+    ...data.operations.map(entityName),
+    ...data.standingOrders.map(entityName)
+  ])].sort((a, b) => a.localeCompare(b, "pl"));
+  select.innerHTML = `<option value="">Wszystkie osoby i projekty</option>${entities.map(entity =>
+    `<option value="${escapeHtml(entity)}">${escapeHtml(entity)}</option>`
+  ).join("")}`;
+  select.value = entities.includes(selected) ? selected : "";
+  $("#entitySuggestions").innerHTML = entities
+    .map(entity => `<option value="${escapeHtml(entity)}"></option>`).join("");
+}
+
 function renderOperations() {
-  const operations = filterOperations(data.operations, cycle, periodOffset);
+  renderEntityOptions();
+  const selectedEntity = $("#entityFilter").value;
+  const operations = filterOperations(data.operations, cycle, periodOffset, new Date(), selectedEntity);
   const payments = operations.filter(item => item.type === "payment").reduce((sum, item) => sum + item.amountCents, 0);
   const returns = operations.filter(item => item.type === "return").reduce((sum, item) => sum + item.amountCents, 0);
   $("#filteredPayments").textContent = formatMoney(payments);
   $("#filteredReturns").textContent = formatMoney(returns);
   $("#filteredBalance").textContent = formatMoney(operationBalance(operations));
   $("#periodLabel").textContent = periodLabel(cycle, periodOffset);
+  $("#printHeading").textContent = `${selectedEntity || "Wszystkie osoby i projekty"} · ${periodLabel(cycle, periodOffset)}`;
 
   $("#operationsTable").innerHTML = operations.map(item => {
     const isPayment = item.type === "payment";
     return `<tr>
       <td>${formatDate(item.date)}</td>
+      <td>${escapeHtml(entityName(item))}</td>
       <td><strong>${escapeHtml(item.description)}</strong></td>
       <td><span class="type-pill ${item.type}">${isPayment ? "Opłata" : "Zwrot"}</span></td>
       <td class="align-right ${isPayment ? "amount-positive" : "amount-negative"}">${isPayment ? "+" : "-"}${formatMoney(item.amountCents)}</td>
@@ -180,7 +226,7 @@ function renderStanding() {
     const frequency = { monthly: "Co miesiąc", quarterly: "Co kwartał", yearly: "Co rok" }[item.frequency] || "Co miesiąc";
     return `<article class="standing-card">
       <div class="standing-card-head">
-        <h3>${escapeHtml(item.description)}</h3>
+        <div><span class="standing-entity">${escapeHtml(entityName(item))}</span><h3>${escapeHtml(item.description)}</h3></div>
         <span class="type-pill">${frequency}</span>
       </div>
       <strong>${formatMoney(item.amountCents)}</strong>
@@ -206,6 +252,7 @@ function renderSuggestions() {
 function openOperation(type = "payment", operation = null) {
   $("#operationId").value = operation?.id || "";
   $("#operationDescription").value = operation?.description || "";
+  $("#operationEntity").value = operation ? entityName(operation) : $("#entityFilter").value;
   $("#operationAmount").value = operation ? centsToMoney(operation.amountCents) : "";
   $("#operationDate").value = operation?.date || todayISO();
   const selectedType = operation?.type || type;
@@ -217,6 +264,7 @@ function openOperation(type = "payment", operation = null) {
 
 function openStanding(order = null) {
   $("#standingId").value = order?.id || "";
+  $("#standingEntity").value = order ? entityName(order) : $("#entityFilter").value;
   $("#standingDescription").value = order?.description || "";
   $("#standingAmount").value = order ? centsToMoney(order.amountCents) : "";
   $("#standingDate").value = order?.nextDate || todayISO();
@@ -293,10 +341,12 @@ function setupEvents() {
     }
     const type = $('#operationType input:checked').value;
     const id = $("#operationId").value;
+    const entity = $("#operationEntity").value.trim();
     const operation = {
       id: id || createId("operation"),
       type,
       description: $("#operationDescription").value.trim(),
+      entity,
       amountCents,
       date: $("#operationDate").value,
       createdAt: id ? (data.operations.find(item => item.id === id)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
@@ -304,6 +354,10 @@ function setupEvents() {
     };
     if (!operation.description) {
       showToast("Podaj opis operacji.");
+      return;
+    }
+    if (!entity) {
+      showToast("Podaj nazwę osoby lub projektu.");
       return;
     }
     data.operations = id
@@ -324,13 +378,19 @@ function setupEvents() {
       return;
     }
     const description = $("#standingDescription").value.trim();
+    const entity = $("#standingEntity").value.trim();
     if (!description) {
       showToast("Podaj opis zlecenia.");
+      return;
+    }
+    if (!entity) {
+      showToast("Podaj nazwę osoby lub projektu.");
       return;
     }
     const id = $("#standingId").value;
     const order = {
       id: id || createId("standing"),
+      entity,
       description,
       amountCents,
       nextDate: $("#standingDate").value,
@@ -375,6 +435,14 @@ function setupEvents() {
     }
   });
 
+  $("#entitySummary").addEventListener("click", event => {
+    const entityCard = event.target.closest("[data-filter-entity]");
+    if (!entityCard) return;
+    navigate("operations");
+    $("#entityFilter").value = entityCard.dataset.filterEntity;
+    renderOperations();
+  });
+
   $("#standingList").addEventListener("click", event => {
     const bookButton = event.target.closest("[data-book-standing]");
     const editButton = event.target.closest("[data-edit-standing]");
@@ -386,6 +454,7 @@ function setupEvents() {
         data.operations = [...data.operations, {
           id: operationId,
           type: "payment",
+          entity: entityName(order),
           description: order.description,
           amountCents: order.amountCents,
           date: todayISO(),
@@ -428,6 +497,7 @@ function setupEvents() {
   }));
   $("#previousPeriod").addEventListener("click", () => { periodOffset -= 1; renderOperations(); });
   $("#nextPeriod").addEventListener("click", () => { periodOffset += 1; renderOperations(); });
+  $("#entityFilter").addEventListener("change", renderOperations);
   $("#exportPdf").addEventListener("click", exportPdf);
 
   $("#connectGoogle").addEventListener("click", connectGoogle);
@@ -583,8 +653,9 @@ function downloadBlob(blob, filename) {
 
 function exportPdf() {
   const operationsView = $("#operationsView");
+  const entity = $("#entityFilter").value;
   operationsView.classList.add("printing");
-  document.title = `RozliczTo - ${periodLabel(cycle, periodOffset)}`;
+  document.title = `RozliczTo - ${entity || "Wszystkie"} - ${periodLabel(cycle, periodOffset)}`;
   window.print();
   setTimeout(() => {
     operationsView.classList.remove("printing");

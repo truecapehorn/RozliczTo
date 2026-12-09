@@ -35,6 +35,18 @@ test("monthly filter selects only current month", () => {
   assert.deepEqual(filterOperations(operations, "monthly", 0, date).map(item => item.date), ["2026-01-10"]);
 });
 
+test("operation filters can be restricted to one person or project", () => {
+  const date = new Date(2026, 0, 15);
+  const operations = [
+    { date: "2026-01-10", entity: "Anna", amountCents: 200, type: "payment" },
+    { date: "2026-01-11", entity: "Remont", amountCents: 300, type: "payment" },
+    { date: "2026-01-12", amountCents: 400, type: "payment" }
+  ];
+
+  assert.deepEqual(filterOperations(operations, "monthly", 0, date, "Anna"), [operations[0]]);
+  assert.deepEqual(filterOperations(operations, "all", 0, date, "Nieprzypisane"), [operations[2]]);
+});
+
 test("quarter range covers three months", () => {
   const range = getPeriodRange("quarterly", 0, new Date(2026, 1, 10));
   assert.equal(range.start, "2026-01-01");
@@ -48,6 +60,17 @@ test("periodLabel is Polish and human readable", () => {
 
 test("normalizeData adds empty deletion metadata to older data", () => {
   assert.deepEqual(normalizeData({ operations: [], standingOrders: [] }).deletedRecords, []);
+});
+
+test("normalizeData keeps older entries available as unassigned", () => {
+  const normalized = normalizeData({
+    operations: [{ id: "old-operation" }, { id: "assigned-operation", entity: "  Anna  " }],
+    standingOrders: [{ id: "old-standing-order", entity: "" }]
+  });
+
+  assert.equal(normalized.operations[0].entity, "Nieprzypisane");
+  assert.equal(normalized.operations[1].entity, "Anna");
+  assert.equal(normalized.standingOrders[0].entity, "Nieprzypisane");
 });
 
 test("mergeData does not restore records deleted locally", () => {
@@ -93,7 +116,7 @@ test("mergeData only deletes a record from its matching collection", () => {
   });
 
   assert.deepEqual(merged.operations, []);
-  assert.deepEqual(merged.standingOrders, [{ id: "shared-id" }]);
+  assert.deepEqual(merged.standingOrders, [{ id: "shared-id", entity: "Nieprzypisane" }]);
 });
 
 test("mergeData keeps the newer locally edited operation instead of restoring the cloud copy", () => {
