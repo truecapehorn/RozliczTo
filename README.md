@@ -1,0 +1,83 @@
+# RozliczTo
+
+Nowoczesna aplikacja PWA do rozliczania rachunków opłacanych dla rodziców. Interfejs jest po polsku, działa na Windows i Androidzie oraz nie wymaga własnego serwera ani instalacji zależności.
+
+## Dlaczego PWA?
+
+PWA jest najprostszy i najbardziej niezawodny w tym przypadku:
+
+- jeden kod działa w Chrome/Edge na Windows i Androidzie,
+- można ją zainstalować jak aplikację,
+- działa offline dzięki Service Worker i lokalnemu magazynowi IndexedDB/LocalStorage,
+- Google Drive można podłączyć bez własnego backendu przez Google Identity Services,
+- dane są przechowywane w jednym czytelnym pliku `RozliczTo.json` na Dysku Google.
+
+Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych konfiguracji uwierzytelniania. PWA jest praktyczniejszym rozwiązaniem dla aplikacji opartej głównie na formularzach i synchronizacji pliku.
+
+## Struktura projektu
+
+- `index.html` — układ aplikacji i formularze,
+- `styles.css` — responsywny interfejs, motywy jasny i ciemny,
+- `app.js` — ekran dashboardu, operacje, zlecenia stałe i synchronizacja,
+- `src/core.js` — czyste funkcje obliczeń, filtrów i kwot,
+- `src/drive.js` — integracja z Google Drive przez REST i OAuth,
+- `service-worker.js` — tryb offline i instalacja PWA,
+- `manifest.webmanifest` — konfiguracja instalacji,
+- `server.js` — lokalny serwer deweloperski,
+- `tests/core.test.js` — testy logiki.
+
+## Uruchomienie na Windows
+
+Wymagane jest Node.js 18 lub nowszy.
+
+```powershell
+cd "C:\Users\njablonski\Documents\Python Scripts\RozliczTo"
+npm start
+```
+
+Otwórz `http://localhost:4173`. Aby uruchomić lokalnie PWA i Google OAuth, przeglądarka musi używać `http://localhost`, a nie nazwy adresu sieciowego.
+
+Testy:
+
+```powershell
+npm test
+```
+
+## Instalacja na urządzeniach
+
+### Windows
+
+W Microsoft Edge lub Chrome otwórz aplikację, a następnie wybierz ikonę instalacji obok paska adresu lub **Menu > Zainstaluj aplikację**.
+
+### Android
+
+W Chrome otwórz aplikację, wybierz **Menu > Dodaj do ekranu głównego** albo **Zainstaluj aplikację**.
+
+## Wdrożenie dla HTTPS
+
+PWA oraz Google OAuth na publicznym adresie wymagają HTTPS. Bezpłatna możliwość: GitHub Pages, Cloudflare Pages lub Microsoft Azure Static Web Apps. Przed wdrożeniem ustaw własny adres jako **Authorized JavaScript origin** w Google Cloud.
+
+Podstawowa instalacja na serwerze statycznym polega na przesłaniu zawartości całego katalogu bez `node_modules` i ustawieniu `index.html` jako strony startowej.
+
+## Konfiguracja Google Drive i OAuth
+
+1. Wejdź do [Google Cloud Console](https://console.cloud.google.com/) i utwórz projekt.
+2. W **APIs & Services > Library** włącz **Google Drive API**.
+3. Przejdź do **Google Auth Platform > Branding** i uzupełnij nazwę aplikacji oraz dane użytkownika.
+4. Utwórz OAuth 2.0 Client ID:
+   - typ aplikacji: **Web application**,
+   - dodaj origin: `http://localhost:4173`,
+   - dla wdrożenia dodaj origin strony publicznej, np. `https://twoja-domena.example`.
+5. Skopiuj identyfikator w postaci `xxxx.apps.googleusercontent.com`.
+6. W aplikacji otwórz **⚙ Ustawienia**, wklej Client ID i wybierz **Połącz z Google Drive**.
+7. Zatwierdź uprawnienie do zarządzania plikami utworzonymi przez tę aplikację.
+
+Aplikacja zapisuje dane w pliku `RozliczTo.json` na Google Drive. Synchronizacja działa przez:
+
+- wyszukanie pliku po nazwie,
+- utworzenie pliku, jeśli nie istnieje,
+- pobranie danych,
+- połączenie rekordów według identyfikatora,
+- zapis zaktualizowanej wersji.
+
+Do testów startowych nie jest potrzebny API key ani sekretny klucz. Do produkcji nie publikuj żadnego Client Secret w frontendowej aplikacji PWA.

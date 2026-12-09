@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="Rozliczanie rachunków opłacanych dla rodziców" />
+    <title>RozliczTo</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#dashboard" aria-label="RozliczTo - dashboard">
+          <span class="brand-mark">R</span>
+          <span>RozliczTo</span>
+        </a>
+        <nav class="nav" aria-label="Główna nawigacja">
+          <a class="nav-link active" href="#dashboard" data-view="dashboard">Dashboard</a>
+          <a class="nav-link" href="#operations" data-view="operations">Operacje</a>
+          <a class="nav-link" href="#standing" data-view="standing">Zlecenia stałe</a>
+        </nav>
+        <div class="sidebar-actions">
+          <button class="icon-button" id="themeButton" type="button" title="Zmień motyw" aria-label="Zmień motyw">☾</button>
+          <button class="icon-button" id="settingsButton" type="button" title="Ustawienia" aria-label="Ustawienia">⚙</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="menu-button" id="menuButton" type="button" aria-label="Menu">☰</button>
+          <div>
+            <p class="eyebrow">Finanse rodzinne</p>
+            <h1 id="pageTitle">Dashboard</h1>
+          </div>
+          <div class="sync-status" id="syncStatus" title="Stan synchronizacji">
+            <span class="sync-dot"></span>
+            <span>Tryb lokalny</span>
+          </div>
+        </header>
+
+        <section class="view active" id="dashboardView">
+          <div class="dashboard-grid">
+            <article class="balance-card">
+              <div>
+                <p>Saldo do zwrotu</p>
+                <h2 id="balanceAmount">0,00 zł</h2>
+                <span id="balanceHint">Brak zaległych opłat</span>
+              </div>
+              <div class="balance-ring" aria-hidden="true"><span id="balancePercent">0%</span></div>
+            </article>
+
+            <article class="stat-card">
+              <p>Opłaty</p>
+              <h3 id="periodPayments">0,00 zł</h3>
+              <span id="periodPaymentsLabel">W bieżącym miesiącu</span>
+            </article>
+
+            <article class="stat-card">
+              <p>Zwroty</p>
+              <h3 id="periodReturns">0,00 zł</h3>
+              <span id="periodReturnsLabel">W bieżącym miesiącu</span>
+            </article>
+          </div>
+
+          <div class="quick-actions">
+            <button class="primary-button" type="button" data-open-form="payment">+ Dodaj opłatę</button>
+            <button class="secondary-button" type="button" data-open-form="return">+ Dodaj zwrot</button>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Ostatnia aktywność</p>
+                <h2>Ostatnie operacje</h2>
+              </div>
+              <a class="text-button" href="#operations" data-view="operations">Zobacz wszystkie</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Opis</th><th>Typ</th><th class="align-right">Kwota</th></tr></thead>
+                <tbody id="recentOperations"></tbody>
+              </table>
+              <div class="empty-state" id="recentEmpty">Brak operacji. Dodaj pierwszą opłatę.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="operationsView">
+          <div class="panel">
+            <div class="operations-toolbar">
+              <div class="segmented" id="cycleControl" aria-label="Wybierz cykl">
+                <button type="button" data-cycle="monthly" class="active">Miesięczny</button>
+                <button type="button" data-cycle="quarterly">Kwartalny</button>
+                <button type="button" data-cycle="yearly">Roczny</button>
+                <button type="button" data-cycle="all">Wszystkie</button>
+              </div>
+              <div class="toolbar-actions">
+                <button class="icon-button" id="previousPeriod" type="button" aria-label="Poprzedni okres">‹</button>
+                <button class="period-button" id="periodLabel" type="button">Bieżący okres</button>
+                <button class="icon-button" id="nextPeriod" type="button" aria-label="Następny okres">›</button>
+                <button class="secondary-button" id="exportPdf" type="button">Eksport PDF</button>
+              </div>
+            </div>
+
+            <div class="period-summary">
+              <div><span>Opłaty</span><strong id="filteredPayments">0,00 zł</strong></div>
+              <div><span>Zwroty</span><strong id="filteredReturns">0,00 zł</strong></div>
+              <div><span>Saldo okresu</span><strong id="filteredBalance">0,00 zł</strong></div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Opis</th><th>Typ</th><th class="align-right">Kwota</th><th></th></tr></thead>
+                <tbody id="operationsTable"></tbody>
+              </table>
+              <div class="empty-state" id="operationsEmpty">Brak operacji w tym okresie.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="standingView">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Powtarzalne płatności</p>
+                <h2>Zlecenia stałe</h2>
+              </div>
+              <button class="primary-button" id="addStanding" type="button">+ Dodaj zlecenie</button>
+            </div>
+            <div class="standing-grid" id="standingList"></div>
+            <div class="empty-state" id="standingEmpty">Brak zleceń stałych.</div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="operationDialog">
+      <form method="dialog" id="operationForm">
+        <div class="dialog-header">
+          <div><p class="eyebrow">Nowa pozycja</p><h2 id="operationDialogTitle">Dodaj opłatę</h2></div>
+          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit">×</button>
+        </div>
+        <input type="hidden" id="operationId" />
+        <fieldset class="type-picker" id="operationType">
+          <label><input type="radio" name="operationType" value="payment" checked /> <span>Opłata</span></label>
+          <label><input type="radio" name="operationType" value="return" /> <span>Zwrot</span></label>
+        </fieldset>
+        <label class="field">Opis
+          <input id="operationDescription" list="descriptionSuggestions" maxlength="120" required placeholder="np. prąd siekiewicza" />
+          <datalist id="descriptionSuggestions"></datalist>
+        </label>
+        <label class="field">Kwota
+          <div class="money-input"><input id="operationAmount" inputmode="decimal" required placeholder="0,00" /><span>PLN</span></div>
+        </label>
+        <label class="field">Data
+          <input id="operationDate" type="date" required />
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-button" value="cancel" type="submit">Anuluj</button>
+          <button class="primary-button" id="saveOperation" value="default" type="submit">Zapisz</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="standingDialog">
+      <form method="dialog" id="standingForm">
+        <div class="dialog-header">
+          <div><p class="eyebrow">Zlecenie stałe</p><h2 id="standingDialogTitle">Dodaj zlecenie</h2></div>
+          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit">×</button>
+        </div>
+        <input type="hidden" id="standingId" />
+        <label class="field">Opis
+          <input id="standingDescription" list="descriptionSuggestions" maxlength="120" required />
+        </label>
+        <label class="field">Kwota
+          <div class="money-input"><input id="standingAmount" inputmode="decimal" required placeholder="0,00" /><span>PLN</span></div>
+        </label>
+        <label class="field">Data wykonania / startu
+          <input id="standingDate" type="date" required />
+        </label>
+        <label class="field">Cykl
+          <select id="standingFrequency">
+            <option value="monthly">Co miesiąc</option>
+            <option value="quarterly">Co kwartał</option>
+            <option value="yearly">Co rok</option>
+          </select>
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-button" value="cancel" type="submit">Anuluj</button>
+          <button class="primary-button" id="saveStanding" value="default" type="submit">Zapisz</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settingsDialog">
+      <form method="dialog" id="settingsForm">
+        <div class="dialog-header">
+          <div><p class="eyebrow">Synchronizacja i dane</p><h2>Ustawienia</h2></div>
+          <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit">×</button>
+        </div>
+        <label class="field">Google OAuth Client ID
+          <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
+        </label>
+        <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku.</p>
+        <div class="settings-actions">
+          <button class="secondary-button" id="connectGoogle" type="button">Połącz z Google Drive</button>
+          <button class="secondary-button" id="syncNow" type="button">Synchronizuj teraz</button>
+        </div>
+        <div class="settings-actions">
+          <button class="text-button danger" id="exportJson" type="button">Pobierz kopię JSON</button>
+          <button class="text-button danger" id="importJson" type="button">Importuj kopię JSON</button>
+          <input id="importJsonFile" type="file" accept="application/json" hidden />
+        </div>
+        <div class="dialog-actions">
+          <button class="primary-button" value="default" type="submit">Zamknij</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,100 @@
+export function moneyToCents(value) {
+  if (typeof value === "number") return Math.round(value * 100);
+  const normalized = String(value).trim().replace(/\s/g, "").replace(",", ".");
+  if (!normalized) return NaN;
+  const amount = Number(normalized);
+  return Number.isFinite(amount) ? Math.round(amount * 100) : NaN;
+}
+
+export function centsToMoney(cents) {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+export function formatMoney(cents) {
+  return new Intl.NumberFormat("pl-PL", {
+    style: "currency",
+    currency: "PLN",
+    minimumFractionDigits: 2
+  }).format(cents / 100);
+}
+
+export function todayISO() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
+}
+
+export function createId(prefix = "item") {
+  if (globalThis.crypto?.randomUUID) return `${prefix}-${crypto.randomUUID()}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export function operationBalance(operations) {
+  return operations.reduce((sum, item) => sum + (item.type === "payment" ? item.amountCents : -item.amountCents), 0);
+}
+
+export function getPeriodRange(cycle, offset = 0, date = new Date()) {
+  if (cycle === "all") return null;
+  const year = date.getFullYear();
+  const month = date.getMonth();
+
+  if (cycle === "monthly") {
+    const start = new Date(year, month + offset, 1);
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+    return { start: dateToISO(start), end: dateToISO(end) };
+  }
+
+  if (cycle === "quarterly") {
+    const currentQuarter = Math.floor(month / 3);
+    const quarterOffset = currentQuarter + offset;
+    const start = new Date(year + Math.floor(quarterOffset / 4), ((quarterOffset % 4 + 4) % 4) * 3, 1);
+    const end = new Date(start.getFullYear(), start.getMonth() + 3, 0);
+    return { start: dateToISO(start), end: dateToISO(end) };
+  }
+
+  const start = new Date(year + offset, 0, 1);
+  const end = new Date(year + offset, 11, 31);
+  return { start: dateToISO(start), end: dateToISO(end) };
+}
+
+export function filterOperations(operations, cycle, offset = 0, date = new Date()) {
+  const range = getPeriodRange(cycle, offset, date);
+  if (!range) return [...operations].sort((a, b) => b.date.localeCompare(a.date));
+  return operations
+    .filter(item => item.date >= range.start && item.date <= range.end)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export function periodLabel(cycle, offset = 0, date = new Date()) {
+  const range = getPeriodRange(cycle, offset, date);
+  if (!range) return "Wszystkie operacje";
+  const start = new Date(`${range.start}T12:00:00`);
+  if (cycle === "monthly") {
+    return new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(start);
+  }
+  if (cycle === "quarterly") {
+    const quarter = Math.floor(start.getMonth() / 3) + 1;
+    return `Kwartał ${quarter} ${start.getFullYear()}`;
+  }
+  return String(start.getFullYear());
+}
+
+export function defaultData() {
+  return { version: 1, operations: [], standingOrders: [], updatedAt: new Date().toISOString() };
+}
+
+export function normalizeData(data) {
+  const base = defaultData();
+  if (!data || typeof data !== "object") return base;
+  return {
+    version: 1,
+    operations: Array.isArray(data.operations) ? data.operations : [],
+    standingOrders: Array.isArray(data.standingOrders) ? data.standingOrders : [],
+    updatedAt: data.updatedAt || base.updatedAt
+  };
+}
+
+function dateToISO(date) {
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+}

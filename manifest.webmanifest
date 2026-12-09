@@ -1,0 +1,18 @@
+{
+  "name": "RozliczTo",
+  "short_name": "RozliczTo",
+  "description": "Rozliczanie rachunków opłacanych dla rodziców",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "lang": "pl",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

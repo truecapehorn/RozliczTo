@@ -1,0 +1,485 @@
+import {
+  centsToMoney,
+  createId,
+  defaultData,
+  filterOperations,
+  formatMoney,
+  getPeriodRange,
+  moneyToCents,
+  normalizeData,
+  operationBalance,
+  periodLabel,
+  todayISO
+} from "./src/core.js";
+import { GoogleDriveStore } from "./src/drive.js";
+
+const STORAGE_KEY = "rozliczto:data:v1";
+const SETTINGS_KEY = "rozliczto:settings:v1";
+let data = loadData();
+let settings = loadSettings();
+let cycle = "monthly";
+let periodOffset = 0;
+let driveStore = new GoogleDriveStore();
+
+const $ = selector => document.querySelector(selector);
+const $$ = selector => [...document.querySelectorAll(selector)];
+
+function loadData() {
+  try {
+    return normalizeData(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+  } catch {
+    return defaultData();
+  }
+}
+
+function loadSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveData(showStatus = true) {
+  data.updatedAt = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  render();
+  if (showStatus) setSyncStatus("local");
+}
+
+function setSyncStatus(state, text) {
+  const status = $("#syncStatus");
+  status.classList.remove("synced", "syncing");
+  if (state === "synced") status.classList.add("synced");
+  if (state === "syncing") status.classList.add("syncing");
+  status.querySelector("span:last-child").textContent =
+    text || (state === "synced" ? "Zsynchronizowane" : state === "syncing" ? "Synchronizacja..." : "Tryb lokalny");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  })[character]);
+}
+
+function formatDate(dateString) {
+  if (!dateString) return "";
+  return new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" })
+    .format(new Date(`${dateString}T12:00:00`));
+}
+
+function render() {
+  renderDashboard();
+  renderOperations();
+  renderStanding();
+  renderSuggestions();
+}
+
+function renderDashboard() {
+  const balance = operationBalance(data.operations);
+  $("#balanceAmount").textContent = formatMoney(balance);
+  $("#balanceHint").textContent = balance > 0
+    ? "Kwota oczekująca na zwrot"
+    : balance < 0
+      ? "Saldo po uwzględnieniu zwrotów"
+      : "Brak zaległych opłat";
+
+  const ring = $(".balance-ring");
+  ring.style.setProperty("--ring", `${Math.min(100, Math.max(0, balance / 1000 * 100))}%`);
+  $("#balancePercent").textContent = `${Math.round(Math.min(100, Math.max(0, balance / 1000 * 100)))}%`;
+
+  const current = filterOperations(data.operations, "monthly", 0);
+  const payments = current.filter(item => item.type === "payment").reduce((sum, item) => sum + item.amountCents, 0);
+  const returns = current.filter(item => item.type === "return").reduce((sum, item) => sum + item.amountCents, 0);
+  $("#periodPayments").textContent = formatMoney(payments);
+  $("#periodReturns").textContent = formatMoney(returns);
+
+  const recent = [...data.operations].sort((a, b) =>
+    b.date.localeCompare(a.date) || String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+  ).slice(0, 6);
+  $("#recentOperations").innerHTML = recent.map(operationRow).join("");
+  $("#recentEmpty").classList.toggle("visible", recent.length === 0);
+}
+
+function operationRow(item) {
+  const isPayment = item.type === "payment";
+  return `<tr>
+    <td>${formatDate(item.date)}</td>
+    <td><strong>${escapeHtml(item.description)}</strong></td>
+    <td><span class="type-pill ${item.type}">${isPayment ? "Opłata" : "Zwrot"}</span></td>
+    <td class="align-right ${isPayment ? "amount-positive" : "amount-negative"}">${isPayment ? "+" : "-"}${formatMoney(item.amountCents)}</td>
+  </tr>`;
+}
+
+function renderOperations() {
+  const operations = filterOperations(data.operations, cycle, periodOffset);
+  const payments = operations.filter(item => item.type === "payment").reduce((sum, item) => sum + item.amountCents, 0);
+  const returns = operations.filter(item => item.type === "return").reduce((sum, item) => sum + item.amountCents, 0);
+  $("#filteredPayments").textContent = formatMoney(payments);
+  $("#filteredReturns").textContent = formatMoney(returns);
+  $("#filteredBalance").textContent = formatMoney(operationBalance(operations));
+  $("#periodLabel").textContent = periodLabel(cycle, periodOffset);
+
+  $("#operationsTable").innerHTML = operations.map(item => {
+    const isPayment = item.type === "payment";
+    return `<tr>
+      <td>${formatDate(item.date)}</td>
+      <td><strong>${escapeHtml(item.description)}</strong></td>
+      <td><span class="type-pill ${item.type}">${isPayment ? "Opłata" : "Zwrot"}</span></td>
+      <td class="align-right ${isPayment ? "amount-positive" : "amount-negative"}">${isPayment ? "+" : "-"}${formatMoney(item.amountCents)}</td>
+      <td><div class="row-actions">
+        <button type="button" data-edit-operation="${item.id}" aria-label="Edytuj">✎</button>
+        <button type="button" data-delete-operation="${item.id}" aria-label="Usuń">×</button>
+      </div></td>
+    </tr>`;
+  }).join("");
+  $("#operationsEmpty").classList.toggle("visible", operations.length === 0);
+
+  $$("#cycleControl button").forEach(button => button.classList.toggle("active", button.dataset.cycle === cycle));
+  $("#previousPeriod").disabled = cycle === "all";
+  $("#nextPeriod").disabled = cycle === "all";
+}
+
+function renderStanding() {
+  const sorted = [...data.standingOrders].sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  $("#standingList").innerHTML = sorted.map(item => {
+    const frequency = { monthly: "Co miesiąc", quarterly: "Co kwartał", yearly: "Co rok" }[item.frequency] || "Co miesiąc";
+    return `<article class="standing-card">
+      <div class="standing-card-head">
+        <h3>${escapeHtml(item.description)}</h3>
+        <span class="type-pill">${frequency}</span>
+      </div>
+      <strong>${formatMoney(item.amountCents)}</strong>
+      <p>Następna płatność: ${formatDate(item.nextDate)}</p>
+      <div class="standing-actions">
+        <button class="book-button" type="button" data-book-standing="${item.id}">Zaksięguj</button>
+        <button type="button" data-edit-standing="${item.id}">Edytuj</button>
+        <button type="button" data-delete-standing="${item.id}">Usuń</button>
+      </div>
+    </article>`;
+  }).join("");
+  $("#standingEmpty").classList.toggle("visible", sorted.length === 0);
+}
+
+function renderSuggestions() {
+  const descriptions = new Set();
+  data.operations.forEach(item => descriptions.add(item.description));
+  data.standingOrders.forEach(item => descriptions.add(item.description));
+  $("#descriptionSuggestions").innerHTML = [...descriptions].sort((a, b) => a.localeCompare(b, "pl"))
+    .map(description => `<option value="${escapeHtml(description)}"></option>`).join("");
+}
+
+function openOperation(type = "payment", operation = null) {
+  $("#operationId").value = operation?.id || "";
+  $("#operationDescription").value = operation?.description || "";
+  $("#operationAmount").value = operation ? centsToMoney(operation.amountCents) : "";
+  $("#operationDate").value = operation?.date || todayISO();
+  const selectedType = operation?.type || type;
+  $$('#operationType input').forEach(input => input.checked = input.value === selectedType);
+  $("#operationDialogTitle").textContent = operation ? "Edytuj operację" : selectedType === "payment" ? "Dodaj opłatę" : "Dodaj zwrot";
+  $("#operationDialog").showModal();
+  setTimeout(() => $("#operationDescription").focus(), 50);
+}
+
+function openStanding(order = null) {
+  $("#standingId").value = order?.id || "";
+  $("#standingDescription").value = order?.description || "";
+  $("#standingAmount").value = order ? centsToMoney(order.amountCents) : "";
+  $("#standingDate").value = order?.nextDate || todayISO();
+  $("#standingFrequency").value = order?.frequency || "monthly";
+  $("#standingDialogTitle").textContent = order ? "Edytuj zlecenie" : "Dodaj zlecenie";
+  $("#standingDialog").showModal();
+  setTimeout(() => $("#standingDescription").focus(), 50);
+}
+
+function mergeData(local, cloud) {
+  const mergeById = (a, b) => {
+    const map = new Map();
+    [...a, ...b].forEach(item => map.set(item.id, item));
+    return [...map.values()];
+  };
+  return normalizeData({
+    version: 1,
+    operations: mergeById(local.operations, cloud.operations),
+    standingOrders: mergeById(local.standingOrders, cloud.standingOrders),
+    updatedAt: new Date().toISOString()
+  });
+}
+
+function nextDate(dateString, frequency) {
+  const date = new Date(`${dateString}T12:00:00`);
+  const add = frequency === "quarterly" ? 3 : frequency === "yearly" ? 12 : 1;
+  date.setMonth(date.getMonth() + add);
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+}
+
+function showToast(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.remove("visible"), 3000);
+}
+
+function navigate(view) {
+  $$(".view").forEach(section => section.classList.remove("active"));
+  $$(".nav-link").forEach(link => link.classList.toggle("active", link.dataset.view === view));
+  const titles = { dashboard: "Dashboard", operations: "Operacje", standing: "Zlecenia stałe" };
+  $("#pageTitle").textContent = titles[view];
+  $(`#${view}View`).classList.add("active");
+  $(".sidebar").classList.remove("open");
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("rozliczto:theme", theme);
+  $("#themeButton").textContent = theme === "dark" ? "☀" : "☾";
+}
+
+function setupEvents() {
+  $("#themeButton").addEventListener("click", () => {
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  });
+  $("#menuButton").addEventListener("click", () => $(".sidebar").classList.toggle("open"));
+  $("#settingsButton").addEventListener("click", () => {
+    $("#clientId").value = settings.clientId || "";
+    $("#settingsDialog").showModal();
+  });
+
+  $$(".nav-link, [data-view]").forEach(link => link.addEventListener("click", event => {
+    const view = event.currentTarget.dataset.view;
+    if (view) navigate(view);
+  }));
+  $$("[data-open-form]").forEach(button => button.addEventListener("click", () => openOperation(button.dataset.openForm)));
+  $("#addStanding").addEventListener("click", () => openStanding());
+
+  $("#operationForm").addEventListener("submit", event => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const amountCents = moneyToCents($("#operationAmount").value);
+    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+      showToast("Podaj poprawną kwotę większą od zera.");
+      return;
+    }
+    const type = $('#operationType input:checked').value;
+    const id = $("#operationId").value;
+    const operation = {
+      id: id || createId("operation"),
+      type,
+      description: $("#operationDescription").value.trim(),
+      amountCents,
+      date: $("#operationDate").value,
+      createdAt: id ? (data.operations.find(item => item.id === id)?.createdAt || new Date().toISOString()) : new Date().toISOString()
+    };
+    if (!operation.description) {
+      showToast("Podaj opis operacji.");
+      return;
+    }
+    data.operations = id
+      ? data.operations.map(item => item.id === id ? operation : item)
+      : [...data.operations, operation];
+    saveData();
+    $("#operationDialog").close();
+    showToast(id ? "Operacja została zaktualizowana." : "Operacja została dodana.");
+  });
+
+  $("#standingForm").addEventListener("submit", event => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const amountCents = moneyToCents($("#standingAmount").value);
+    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+      showToast("Podaj poprawną kwotę większą od zera.");
+      return;
+    }
+    const description = $("#standingDescription").value.trim();
+    if (!description) {
+      showToast("Podaj opis zlecenia.");
+      return;
+    }
+    const id = $("#standingId").value;
+    const order = {
+      id: id || createId("standing"),
+      description,
+      amountCents,
+      nextDate: $("#standingDate").value,
+      frequency: $("#standingFrequency").value
+    };
+    data.standingOrders = id
+      ? data.standingOrders.map(item => item.id === id ? order : item)
+      : [...data.standingOrders, order];
+    saveData();
+    $("#standingDialog").close();
+    showToast(id ? "Zlecenie zostało zaktualizowane." : "Zlecenie zostało dodane.");
+  });
+
+  $("#settingsForm").addEventListener("submit", event => {
+    if (event.submitter?.value === "cancel" || event.submitter?.value === "default") {
+      settings.clientId = $("#clientId").value.trim();
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+  });
+
+  $("#operationsTable").addEventListener("click", event => {
+    const editButton = event.target.closest("[data-edit-operation]");
+    const deleteButton = event.target.closest("[data-delete-operation]");
+    if (editButton) {
+      const operation = data.operations.find(item => item.id === editButton.dataset.editOperation);
+      if (operation) openOperation(operation.type, operation);
+    }
+    if (deleteButton && confirm("Usunąć tę operację?")) {
+      data.operations = data.operations.filter(item => item.id !== deleteButton.dataset.deleteOperation);
+      saveData();
+      showToast("Operacja została usunięta.");
+    }
+  });
+
+  $("#standingList").addEventListener("click", event => {
+    const bookButton = event.target.closest("[data-book-standing]");
+    const editButton = event.target.closest("[data-edit-standing]");
+    const deleteButton = event.target.closest("[data-delete-standing]");
+    if (bookButton) {
+      const order = data.standingOrders.find(item => item.id === bookButton.dataset.bookStanding);
+      if (order) {
+        data.operations = [...data.operations, {
+          id: createId("operation"),
+          type: "payment",
+          description: order.description,
+          amountCents: order.amountCents,
+          date: todayISO(),
+          createdAt: new Date().toISOString()
+        }];
+        data.standingOrders = data.standingOrders.map(item => item.id === order.id
+          ? { ...item, nextDate: nextDate(item.nextDate, item.frequency) }
+          : item);
+        saveData();
+        showToast("Zlecenie zostało zaksięgowane.");
+      }
+    }
+    if (editButton) {
+      const order = data.standingOrders.find(item => item.id === editButton.dataset.editStanding);
+      if (order) openStanding(order);
+    }
+    if (deleteButton && confirm("Usunąć to zlecenie stałe?")) {
+      data.standingOrders = data.standingOrders.filter(item => item.id !== deleteButton.dataset.deleteStanding);
+      saveData();
+      showToast("Zlecenie zostało usunięte.");
+    }
+  });
+
+  $$("#cycleControl button").forEach(button => button.addEventListener("click", () => {
+    cycle = button.dataset.cycle;
+    periodOffset = 0;
+    renderOperations();
+  }));
+  $("#previousPeriod").addEventListener("click", () => { periodOffset -= 1; renderOperations(); });
+  $("#nextPeriod").addEventListener("click", () => { periodOffset += 1; renderOperations(); });
+  $("#exportPdf").addEventListener("click", exportPdf);
+
+  $("#connectGoogle").addEventListener("click", connectGoogle);
+  $("#syncNow").addEventListener("click", syncGoogle);
+  $("#exportJson").addEventListener("click", exportJson);
+  $("#importJson").addEventListener("click", () => $("#importJsonFile").click());
+  $("#importJsonFile").addEventListener("change", importJson);
+
+  window.addEventListener("hashchange", () => {
+    const view = location.hash.slice(1);
+    if (["dashboard", "operations", "standing"].includes(view)) navigate(view);
+  });
+}
+
+async function connectGoogle() {
+  settings.clientId = $("#clientId").value.trim();
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  try {
+    setSyncStatus("syncing", "Łączenie z Google...");
+    await driveStore.connect(settings.clientId);
+    await syncGoogle();
+  } catch (error) {
+    setSyncStatus("local");
+    showToast(error.message);
+  }
+}
+
+async function syncGoogle() {
+  if (!settings.clientId) {
+    showToast("Najpierw podaj OAuth Client ID.");
+    return;
+  }
+  if (!driveStore.accessToken) {
+    await connectGoogle();
+    return;
+  }
+  try {
+    setSyncStatus("syncing");
+    const fileId = await driveStore.findOrCreateFile();
+    settings.driveFileId = fileId;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    const cloudText = await driveStore.readFile(fileId);
+    let cloudData = defaultData();
+    if (cloudText.trim()) {
+      cloudData = normalizeData(JSON.parse(cloudText));
+    }
+    data = mergeData(data, cloudData);
+    await driveStore.writeFile(fileId, data);
+    saveData(false);
+    setSyncStatus("synced");
+    showToast("Dane zostały zsynchronizowane z Google Drive.");
+  } catch (error) {
+    setSyncStatus("local");
+    showToast(error.message);
+  }
+}
+
+function exportJson() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  downloadBlob(blob, "RozliczTo-kopia.json");
+}
+
+async function importJson(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    data = normalizeData(JSON.parse(await file.text()));
+    saveData();
+    showToast("Kopia JSON została zaimportowana.");
+  } catch {
+    showToast("Nie udało się odczytać pliku JSON.");
+  } finally {
+    event.target.value = "";
+  }
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportPdf() {
+  const operationsView = $("#operationsView");
+  operationsView.classList.add("printing");
+  document.title = `RozliczTo - ${periodLabel(cycle, periodOffset)}`;
+  window.print();
+  setTimeout(() => {
+    operationsView.classList.remove("printing");
+    document.title = "RozliczTo";
+  }, 500);
+}
+
+function init() {
+  applyTheme(localStorage.getItem("rozliczto:theme") || "light");
+  setupEvents();
+  render();
+  const initialView = location.hash.slice(1);
+  navigate(["dashboard", "operations", "standing"].includes(initialView) ? initialView : "dashboard");
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+  }
+}
+
+init();
