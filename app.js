@@ -20,6 +20,9 @@ let settings = loadSettings();
 let cycle = "monthly";
 let periodOffset = 0;
 let driveStore = new GoogleDriveStore();
+let autoSyncTimer;
+let syncPromise;
+let syncRequested = false;
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -44,7 +47,10 @@ function saveData(showStatus = true) {
   data.updatedAt = new Date().toISOString();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   render();
-  if (showStatus) setSyncStatus("local");
+  if (showStatus) {
+    setSyncStatus("local");
+    scheduleAutoSync();
+  }
 }
 
 function setSyncStatus(state, text) {
@@ -52,8 +58,9 @@ function setSyncStatus(state, text) {
   status.classList.remove("synced", "syncing");
   if (state === "synced") status.classList.add("synced");
   if (state === "syncing") status.classList.add("syncing");
-  status.querySelector("span:last-child").textContent =
-    text || (state === "synced" ? "Zsynchronizowane" : state === "syncing" ? "Synchronizacja..." : "Tryb lokalny");
+  const label = text || (state === "synced" ? "Zsynchronizowane" : state === "syncing" ? "Synchronizacja..." : "Tryb lokalny");
+  status.querySelector("span:last-child").textContent = label;
+  status.title = label;
 }
 
 function escapeHtml(value) {
@@ -386,7 +393,12 @@ function setupEvents() {
   $("#exportPdf").addEventListener("click", exportPdf);
 
   $("#connectGoogle").addEventListener("click", connectGoogle);
-  $("#syncNow").addEventListener("click", syncGoogle);
+  $("#syncNow").addEventListener("click", () => syncGoogle());
+  window.addEventListener("online", scheduleAutoSync);
+  window.addEventListener("focus", scheduleAutoSync);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) scheduleAutoSync();
+  });
   $("#exportJson").addEventListener("click", exportJson);
   $("#importJson").addEventListener("click", () => $("#importJsonFile").click());
   $("#importJsonFile").addEventListener("change", importJson);
@@ -400,27 +412,41 @@ function setupEvents() {
 async function connectGoogle() {
   settings.clientId = $("#clientId").value.trim();
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  try {
-    setSyncStatus("syncing", "Łączenie z Google...");
-    await driveStore.connect(settings.clientId);
-    await syncGoogle();
-  } catch (error) {
-    setSyncStatus("local");
-    showToast(error.message);
-  }
+  await syncGoogle();
 }
 
-async function syncGoogle() {
-  if (!settings.clientId) {
-    showToast("Najpierw podaj OAuth Client ID.");
-    return;
+function scheduleAutoSync() {
+  if (!settings.clientId || !navigator.onLine) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => syncGoogle({ automatic: true }), 1000);
+}
+
+function syncGoogle({ automatic = false } = {}) {
+  if (syncPromise) {
+    syncRequested = true;
+    return syncPromise;
   }
-  if (!driveStore.accessToken) {
-    await connectGoogle();
+
+  syncPromise = performSync(automatic).finally(() => {
+    syncPromise = null;
+    if (syncRequested) {
+      syncRequested = false;
+      scheduleAutoSync();
+    }
+  });
+  return syncPromise;
+}
+
+async function performSync(automatic) {
+  if (!settings.clientId) {
+    if (!automatic) showToast("Najpierw podaj OAuth Client ID.");
     return;
   }
   try {
     setSyncStatus("syncing");
+    if (!driveStore.hasValidToken(settings.clientId)) {
+      await driveStore.connect(settings.clientId);
+    }
     const fileId = await driveStore.findOrCreateFile();
     settings.driveFileId = fileId;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -430,13 +456,24 @@ async function syncGoogle() {
       cloudData = normalizeData(JSON.parse(cloudText));
     }
     data = mergeData(data, cloudData);
-    await driveStore.writeFile(fileId, data);
+    const cloudRecords = JSON.stringify({
+      operations: cloudData.operations,
+      standingOrders: cloudData.standingOrders
+    });
+    const mergedRecords = JSON.stringify({
+      operations: data.operations,
+      standingOrders: data.standingOrders
+    });
+    if (mergedRecords !== cloudRecords) {
+      await driveStore.writeFile(fileId, data);
+    }
     saveData(false);
     setSyncStatus("synced");
-    showToast("Dane zostały zsynchronizowane z Google Drive.");
+    if (!automatic) showToast("Dane zostały zsynchronizowane z Google Drive.");
   } catch (error) {
-    setSyncStatus("local");
-    showToast(error.message);
+    setSyncStatus("local", automatic ? "Błąd synchronizacji" : "Tryb lokalny");
+    if (automatic) $("#syncStatus").title = error.message;
+    if (!automatic) showToast(error.message);
   }
 }
 
@@ -489,6 +526,7 @@ function init() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
   }
+  scheduleAutoSync();
 }
 
 init();

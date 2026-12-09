@@ -2,6 +2,8 @@ export class GoogleDriveStore {
   constructor() {
     this.tokenClient = null;
     this.accessToken = null;
+    this.tokenExpiresAt = 0;
+    this.clientId = null;
   }
 
   loadIdentityServices() {
@@ -21,19 +23,35 @@ export class GoogleDriveStore {
     if (!clientId?.includes(".apps.googleusercontent.com")) {
       throw new Error("Podaj poprawny OAuth Client ID.");
     }
+    this.clientId = clientId;
     return new Promise((resolve, reject) => {
       this.tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: clientId,
         scope: "https://www.googleapis.com/auth/drive.file",
         callback: response => {
-          if (response.error) return reject(new Error(response.error));
+          if (response.error) {
+            this.accessToken = null;
+            this.tokenExpiresAt = 0;
+            return reject(new Error(response.error));
+          }
           this.accessToken = response.access_token;
+          this.tokenExpiresAt = Date.now() + Number(response.expires_in || 3600) * 1000;
           resolve(response);
         },
-        error_callback: reject
+        error_callback: error => reject(new Error(
+          error?.message || error?.type || "Nie udało się połączyć z kontem Google."
+        ))
       });
-      this.tokenClient.requestAccessToken({ prompt: "consent" });
+      this.tokenClient.requestAccessToken();
     });
+  }
+
+  hasValidToken(clientId = this.clientId) {
+    return Boolean(
+      this.accessToken
+      && this.clientId === clientId
+      && this.tokenExpiresAt > Date.now() + 30_000
+    );
   }
 
   async findOrCreateFile() {
@@ -72,6 +90,10 @@ export class GoogleDriveStore {
     const response = await fetch(url, { ...options, headers });
     if (!response.ok) {
       const message = await response.text();
+      if (response.status === 401) {
+        this.accessToken = null;
+        this.tokenExpiresAt = 0;
+      }
       throw new Error(`Google Drive: ${response.status} ${message}`);
     }
     return returnText ? response.text() : response.json();

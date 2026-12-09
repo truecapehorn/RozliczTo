@@ -74,10 +74,14 @@ Podstawowa instalacja na serwerze statycznym polega na przesłaniu zawartości c
 
 Aplikacja zapisuje dane w pliku `RozliczTo.json` na Google Drive. Synchronizacja działa przez:
 
+- automatyczne pobranie danych po uruchomieniu, po powrocie do aplikacji lub połączenia z internetem,
+- automatyczny zapis po zmianie danych,
 - wyszukanie pliku po nazwie,
 - utworzenie pliku, jeśli nie istnieje,
 - pobranie danych,
 - połączenie rekordów według identyfikatora,
 - zapis zaktualizowanej wersji.
+
+Zgoda Google nie jest wymuszana ponownie przy każdym pobraniu tokenu. Google może jednak poprosić o zalogowanie, jeśli sesja konta wygasła albo cofnięto aplikacji uprawnienia.
 
 Do testów startowych nie jest potrzebny API key ani sekretny klucz. Do produkcji nie publikuj żadnego Client Secret w frontendowej aplikacji PWA.
