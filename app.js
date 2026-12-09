@@ -318,8 +318,7 @@ function setupEvents() {
 
   $("#settingsForm").addEventListener("submit", event => {
     if (event.submitter?.value === "cancel" || event.submitter?.value === "default") {
-      settings.clientId = $("#clientId").value.trim();
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      saveClientId();
     }
   });
 
@@ -413,9 +412,15 @@ function setupEvents() {
 }
 
 async function connectGoogle() {
-  settings.clientId = $("#clientId").value.trim();
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  saveClientId();
   await syncGoogle();
+}
+
+function saveClientId() {
+  const clientId = $("#clientId").value.trim();
+  if (settings.clientId !== clientId) settings.driveConnectedAt = null;
+  settings.clientId = clientId;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
 function scheduleAutoSync() {
@@ -448,6 +453,15 @@ async function performSync(automatic) {
   try {
     setSyncStatus("syncing");
     if (!driveStore.hasValidToken(settings.clientId)) {
+      if (automatic) {
+        setSyncStatus(
+          "local",
+          settings.driveConnectedAt
+            ? "Zaloguj się ponownie, aby zsynchronizować"
+            : "Kliknij „Synchronizuj teraz”, aby połączyć Google Drive"
+        );
+        return;
+      }
       await driveStore.connect(settings.clientId);
     }
     const fileId = await driveStore.findOrCreateFile(settings.driveFileId);
@@ -472,6 +486,8 @@ async function performSync(automatic) {
     if (mergedSnapshot !== cloudSnapshot) {
       await driveStore.writeFile(fileId, data);
     }
+    settings.driveConnectedAt = new Date().toISOString();
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     saveData(false);
     setSyncStatus("synced");
     if (!automatic) showToast("Dane zostały zsynchronizowane z Google Drive.");
