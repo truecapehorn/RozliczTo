@@ -47,7 +47,6 @@ npm test
 
 ## Instalacja na urządzeniach
 
-
 ### Wdrożenie dla HTTPS
 
 PWA oraz Google OAuth na publicznym adresie wymagają HTTPS. Bezpłatna możliwość: GitHub Pages, Cloudflare Pages lub Microsoft Azure Static Web Apps. Przed wdrożeniem ustaw własny adres jako **Authorized JavaScript origin** w Google Cloud.
