@@ -16,8 +16,10 @@ import { GoogleDriveStore } from "./src/drive.js";
 
 const STORAGE_KEY = "rozliczto:data:v1";
 const SETTINGS_KEY = "rozliczto:settings:v1";
+const DIRTY_KEY = "rozliczto:dirty:v1";
 let data = loadData();
 let settings = loadSettings();
+let dirtyRecords = loadDirtyRecords();
 let cycle = "monthly";
 let periodOffset = 0;
 let driveStore = new GoogleDriveStore();
@@ -42,6 +44,29 @@ function loadSettings() {
   } catch {
     return {};
   }
+}
+
+function loadDirtyRecords() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DIRTY_KEY));
+    return new Set(Array.isArray(value) ? value : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDirtyRecords() {
+  localStorage.setItem(DIRTY_KEY, JSON.stringify([...dirtyRecords]));
+}
+
+function markDirty(collection, id) {
+  dirtyRecords.add(`${collection}:${id}`);
+  saveDirtyRecords();
+}
+
+function clearDirtyRecords() {
+  dirtyRecords.clear();
+  saveDirtyRecords();
 }
 
 function saveData(showStatus = true) {
@@ -284,6 +309,7 @@ function setupEvents() {
     data.operations = id
       ? data.operations.map(item => item.id === id ? operation : item)
       : [...data.operations, operation];
+    markDirty("operations", operation.id);
     saveData();
     $("#operationDialog").close();
     showToast(id ? "Operacja została zaktualizowana." : "Operacja została dodana.");
@@ -314,6 +340,7 @@ function setupEvents() {
     data.standingOrders = id
       ? data.standingOrders.map(item => item.id === id ? order : item)
       : [...data.standingOrders, order];
+    markDirty("standingOrders", order.id);
     saveData();
     $("#standingDialog").close();
     showToast(id ? "Zlecenie zostało zaktualizowane." : "Zlecenie zostało dodane.");
@@ -341,6 +368,7 @@ function setupEvents() {
           deletedAt: new Date().toISOString()
         }];
         data.operations = data.operations.filter(item => item.id !== operation.id);
+        markDirty("operations", operation.id);
         saveData();
         showToast(`Usunięto operację: ${operation.description}.`);
       }
@@ -354,8 +382,9 @@ function setupEvents() {
     if (bookButton) {
       const order = data.standingOrders.find(item => item.id === bookButton.dataset.bookStanding);
       if (order) {
+        const operationId = createId("operation");
         data.operations = [...data.operations, {
-          id: createId("operation"),
+          id: operationId,
           type: "payment",
           description: order.description,
           amountCents: order.amountCents,
@@ -366,6 +395,8 @@ function setupEvents() {
         data.standingOrders = data.standingOrders.map(item => item.id === order.id
           ? { ...item, nextDate: nextDate(item.nextDate, item.frequency) }
           : item);
+        markDirty("standingOrders", order.id);
+        markDirty("operations", operationId);
         saveData();
         showToast("Zlecenie zostało zaksięgowane.");
       }
@@ -383,6 +414,7 @@ function setupEvents() {
           deletedAt: new Date().toISOString()
         }];
         data.standingOrders = data.standingOrders.filter(item => item.id !== order.id);
+        markDirty("standingOrders", order.id);
         saveData();
         showToast(`Usunięto zlecenie: ${order.description}.`);
       }
@@ -489,7 +521,7 @@ async function performSync(automatic) {
     if (cloudText.trim()) {
       cloudData = normalizeData(JSON.parse(cloudText));
     }
-    data = mergeData(data, cloudData);
+    data = mergeData(data, cloudData, dirtyRecords);
     const cloudSnapshot = JSON.stringify({
       operations: cloudData.operations,
       standingOrders: cloudData.standingOrders,
@@ -503,6 +535,7 @@ async function performSync(automatic) {
     if (mergedSnapshot !== cloudSnapshot) {
       await driveStore.writeFile(fileId, data);
     }
+    clearDirtyRecords();
     settings.driveConnectedAt = new Date().toISOString();
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     saveData(false);

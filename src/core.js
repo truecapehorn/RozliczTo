@@ -101,9 +101,12 @@ export function normalizeData(data) {
   };
 }
 
-export function mergeData(local, cloud) {
+export function mergeData(local, cloud, localPreferredKeys = []) {
   const localData = normalizeData(local);
   const cloudData = normalizeData(cloud);
+  const preferredKeys = new Set(
+    Array.isArray(localPreferredKeys) ? localPreferredKeys : [...localPreferredKeys]
+  );
   const deletionMap = new Map();
   [...localData.deletedRecords, ...cloudData.deletedRecords].forEach(record => {
     deletionMap.set(`${record.collection}:${record.id}`, record);
@@ -123,7 +126,15 @@ export function mergeData(local, cloud) {
     ].forEach(candidate => {
       if (!candidate.item?.id) return;
       const existing = itemsById.get(candidate.item.id);
-      if (!existing
+      if (!existing) {
+        itemsById.set(candidate.item.id, candidate);
+        return;
+      }
+      const key = `${collection}:${candidate.item.id}`;
+      const existingIsPreferred = existing.source === "local" && preferredKeys.has(key);
+      if (existingIsPreferred) return;
+      const candidateIsPreferred = candidate.source === "local" && preferredKeys.has(key);
+      if (candidateIsPreferred
         || candidate.timestamp > existing.timestamp
         || (candidate.timestamp === existing.timestamp && candidate.source === "local")) {
         itemsById.set(candidate.item.id, candidate);

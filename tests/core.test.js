@@ -127,3 +127,30 @@ test("mergeData keeps the newer locally edited operation instead of restoring th
   assert.equal(merged.operations[0].description, "Prąd");
   assert.equal(merged.operations[0].date, "2026-12-09");
 });
+
+test("mergeData preserves an explicitly dirty local edit even when device clocks disagree", () => {
+  const merged = mergeData({
+    operations: [{
+      id: "operation-1",
+      description: "Edycja z telefonu",
+      amountCents: 23456,
+      updatedAt: "2026-12-09T10:00:00Z"
+    }],
+    standingOrders: [],
+    deletedRecords: [],
+    updatedAt: "2026-12-09T10:00:00Z"
+  }, {
+    operations: [{
+      id: "operation-1",
+      description: "Stara wersja z PC",
+      amountCents: 9999,
+      updatedAt: "2026-12-10T10:00:00Z"
+    }],
+    standingOrders: [],
+    deletedRecords: [],
+    updatedAt: "2026-12-10T10:00:00Z"
+  }, ["operations:operation-1"]);
+
+  assert.equal(merged.operations[0].description, "Edycja z telefonu");
+  assert.equal(merged.operations[0].amountCents, 23456);
+});
