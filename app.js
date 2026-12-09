@@ -274,7 +274,8 @@ function setupEvents() {
       description: $("#operationDescription").value.trim(),
       amountCents,
       date: $("#operationDate").value,
-      createdAt: id ? (data.operations.find(item => item.id === id)?.createdAt || new Date().toISOString()) : new Date().toISOString()
+      createdAt: id ? (data.operations.find(item => item.id === id)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     };
     if (!operation.description) {
       showToast("Podaj opis operacji.");
@@ -307,7 +308,8 @@ function setupEvents() {
       description,
       amountCents,
       nextDate: $("#standingDate").value,
-      frequency: $("#standingFrequency").value
+      frequency: $("#standingFrequency").value,
+      updatedAt: new Date().toISOString()
     };
     data.standingOrders = id
       ? data.standingOrders.map(item => item.id === id ? order : item)
@@ -358,7 +360,8 @@ function setupEvents() {
           description: order.description,
           amountCents: order.amountCents,
           date: todayISO(),
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
         }];
         data.standingOrders = data.standingOrders.map(item => item.id === order.id
           ? { ...item, nextDate: nextDate(item.nextDate, item.frequency) }

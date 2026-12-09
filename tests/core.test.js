@@ -95,3 +95,35 @@ test("mergeData only deletes a record from its matching collection", () => {
   assert.deepEqual(merged.operations, []);
   assert.deepEqual(merged.standingOrders, [{ id: "shared-id" }]);
 });
+
+test("mergeData keeps the newer locally edited operation instead of restoring the cloud copy", () => {
+  const merged = mergeData({
+    operations: [{
+      id: "operation-1",
+      description: "Prąd",
+      amountCents: 12345,
+      date: "2026-12-09",
+      type: "payment",
+      updatedAt: "2026-12-09T12:00:00Z"
+    }],
+    standingOrders: [],
+    deletedRecords: [],
+    updatedAt: "2026-12-09T12:00:00Z"
+  }, {
+    operations: [{
+      id: "operation-1",
+      description: "Stara nazwa",
+      amountCents: 9999,
+      date: "2026-12-08",
+      type: "payment",
+      updatedAt: "2026-12-09T10:00:00Z"
+    }],
+    standingOrders: [],
+    deletedRecords: [],
+    updatedAt: "2026-12-09T10:00:00Z"
+  });
+
+  assert.equal(merged.operations[0].amountCents, 12345);
+  assert.equal(merged.operations[0].description, "Prąd");
+  assert.equal(merged.operations[0].date, "2026-12-09");
+});

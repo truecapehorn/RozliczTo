@@ -110,10 +110,28 @@ export function mergeData(local, cloud) {
   });
   const deletedRecords = [...deletionMap.values()];
   const isDeleted = (collection, item) => deletionMap.has(`${collection}:${item.id}`);
+  const recordTimestamp = (item, fallback) => {
+    const timestamp = item.updatedAt || item.createdAt || fallback;
+    const parsed = Date.parse(timestamp);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
   const mergeById = (collection, localItems, cloudItems) => {
     const itemsById = new Map();
-    [...localItems, ...cloudItems].forEach(item => itemsById.set(item.id, item));
-    return [...itemsById.values()].filter(item => !isDeleted(collection, item));
+    [
+      ...localItems.map(item => ({ item, timestamp: recordTimestamp(item, localData.updatedAt), source: "local" })),
+      ...cloudItems.map(item => ({ item, timestamp: recordTimestamp(item, cloudData.updatedAt), source: "cloud" }))
+    ].forEach(candidate => {
+      if (!candidate.item?.id) return;
+      const existing = itemsById.get(candidate.item.id);
+      if (!existing
+        || candidate.timestamp > existing.timestamp
+        || (candidate.timestamp === existing.timestamp && candidate.source === "local")) {
+        itemsById.set(candidate.item.id, candidate);
+      }
+    });
+    return [...itemsById.values()]
+      .map(candidate => candidate.item)
+      .filter(item => !isDeleted(collection, item));
   };
 
   return {
