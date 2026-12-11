@@ -59,6 +59,36 @@ test("operation filters can be restricted to one person or project", () => {
   assert.deepEqual(filterOperations(operations, "all", 0, date, "Nieprzypisane"), [operations[2]]);
 });
 
+test("operation filters combine custom dates, partial text, type, and amount", () => {
+  const operations = [
+    { date: "2026-01-10", entity: "Anna Kowalska", description: "Rachunek za prąd", type: "payment", amountCents: 12500 },
+    { date: "2026-01-15", entity: "Anna Kowalska", description: "Zwrot za prąd", type: "return", amountCents: 5000 },
+    { date: "2026-01-20", entity: "Jan Nowak", description: "Rachunek za wodę", type: "payment", amountCents: 15000 },
+    { date: "2026-02-01", entity: "Anna Kowalska", description: "Rachunek za prąd", type: "payment", amountCents: 12500 }
+  ];
+
+  assert.deepEqual(filterOperations(operations, "monthly", 0, new Date(2026, 0, 15), "", {
+    dateFrom: "2026-01-01",
+    dateTo: "2026-01-31",
+    name: "ANNA",
+    description: "prąd",
+    type: "payment",
+    amountFrom: 10000,
+    amountTo: 13000
+  }), [operations[0]]);
+});
+
+test("custom date filters override the selected period and allow open-ended ranges", () => {
+  const operations = [
+    { date: "2025-12-31", entity: "Anna", description: "A", type: "payment", amountCents: 100 },
+    { date: "2026-01-10", entity: "Anna", description: "B", type: "payment", amountCents: 200 }
+  ];
+
+  assert.deepEqual(filterOperations(operations, "monthly", 0, new Date(2026, 0, 15), "", {
+    dateFrom: "2025-12-01"
+  }), [operations[1], operations[0]]);
+});
+
 test("quarter range covers three months", () => {
   const range = getPeriodRange("quarterly", 0, new Date(2026, 1, 10));
   assert.equal(range.start, "2026-01-01");

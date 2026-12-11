@@ -171,28 +171,43 @@ function entityName(item) {
 }
 
 function renderEntityOptions() {
-  const select = $("#entityFilter");
-  const selected = select.value;
-  const entities = entitiesWithOutstandingBalance(data.operations);
-  select.innerHTML = `<option value="">Wszystkie</option>${entities.map(entity =>
-    `<option value="${escapeHtml(entity)}">${escapeHtml(entity)}</option>`
-  ).join("")}`;
-  select.value = entities.includes(selected) ? selected : "";
+  const entities = [...new Set(data.operations.map(entityName))].sort((a, b) => a.localeCompare(b, "pl"));
   $("#entitySuggestions").innerHTML = entities
     .map(entity => `<option value="${escapeHtml(entity)}"></option>`).join("");
 }
 
+function getOperationFilters() {
+  const amountValue = selector => {
+    const value = $(selector).value;
+    if (!value) return null;
+    const amount = moneyToCents(value);
+    return Number.isFinite(amount) && amount >= 0 ? amount : null;
+  };
+  return {
+    dateFrom: $("#dateFromFilter").value,
+    dateTo: $("#dateToFilter").value,
+    name: $("#entityFilter").value,
+    description: $("#descriptionFilter").value,
+    type: $("#typeFilter").value,
+    amountFrom: amountValue("#amountFromFilter"),
+    amountTo: amountValue("#amountToFilter")
+  };
+}
+
 function renderOperations() {
   renderEntityOptions();
-  const selectedEntity = $("#entityFilter").value;
-  const operations = filterOperations(data.operations, cycle, periodOffset, new Date(), selectedEntity);
+  const filters = getOperationFilters();
+  const operations = filterOperations(data.operations, cycle, periodOffset, new Date(), "", filters);
   const payments = operations.filter(item => item.type === "payment").reduce((sum, item) => sum + item.amountCents, 0);
   const returns = operations.filter(item => item.type === "return").reduce((sum, item) => sum + item.amountCents, 0);
   $("#filteredPayments").textContent = formatMoney(payments);
   $("#filteredReturns").textContent = formatMoney(returns);
   $("#filteredBalance").textContent = formatMoney(operationBalance(operations));
-  $("#periodLabel").textContent = periodLabel(cycle, periodOffset);
-  $("#printHeading").textContent = `${selectedEntity || "Wszystkie"} · ${periodLabel(cycle, periodOffset)}`;
+  const period = filters.dateFrom || filters.dateTo
+    ? `${filters.dateFrom ? formatDate(filters.dateFrom) : "od początku"} – ${filters.dateTo ? formatDate(filters.dateTo) : "bez daty końcowej"}`
+    : periodLabel(cycle, periodOffset);
+  $("#periodLabel").textContent = period;
+  $("#printHeading").textContent = `${filters.name || "Wszystkie"} · ${period}`;
 
   $("#operationsTable").innerHTML = operations.map(item => {
     const isPayment = item.type === "payment";
@@ -211,8 +226,8 @@ function renderOperations() {
   $("#operationsEmpty").classList.toggle("visible", operations.length === 0);
 
   $$("#cycleControl button").forEach(button => button.classList.toggle("active", button.dataset.cycle === cycle));
-  $("#previousPeriod").disabled = cycle === "all";
-  $("#nextPeriod").disabled = cycle === "all";
+  $("#previousPeriod").disabled = cycle === "all" || Boolean(filters.dateFrom || filters.dateTo);
+  $("#nextPeriod").disabled = cycle === "all" || Boolean(filters.dateFrom || filters.dateTo);
 }
 
 function renderStanding() {
@@ -492,7 +507,16 @@ function setupEvents() {
   }));
   $("#previousPeriod").addEventListener("click", () => { periodOffset -= 1; renderOperations(); });
   $("#nextPeriod").addEventListener("click", () => { periodOffset += 1; renderOperations(); });
-  $("#entityFilter").addEventListener("change", renderOperations);
+  $$("#operationsView .operations-filter-grid input, #operationsView .operations-filter-grid select")
+    .forEach(input => input.addEventListener("input", renderOperations));
+  $("#typeFilter").addEventListener("change", renderOperations);
+  $("#clearOperationFilters").addEventListener("click", () => {
+    $$("#operationsView .operations-filter-grid input").forEach(input => { input.value = ""; });
+    $("#typeFilter").value = "";
+    cycle = "all";
+    periodOffset = 0;
+    renderOperations();
+  });
   $("#exportPdf").addEventListener("click", exportPdf);
 
   $("#connectGoogle").addEventListener("click", connectGoogle);
@@ -649,8 +673,12 @@ function downloadBlob(blob, filename) {
 function exportPdf() {
   const operationsView = $("#operationsView");
   const entity = $("#entityFilter").value;
+  const filters = getOperationFilters();
+  const period = filters.dateFrom || filters.dateTo
+    ? `${filters.dateFrom || "początek"}-${filters.dateTo || "koniec"}`
+    : periodLabel(cycle, periodOffset);
   operationsView.classList.add("printing");
-  document.title = `RozliczTo - ${entity || "Wszystkie"} - ${periodLabel(cycle, periodOffset)}`;
+  document.title = `RozliczTo - ${entity || "Wszystkie"} - ${period}`;
   window.print();
   setTimeout(() => {
     operationsView.classList.remove("printing");

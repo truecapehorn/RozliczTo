@@ -28,6 +28,8 @@ Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych kon
 
 Każda operacja i płatność cykliczna może być przypisana do osoby lub projektu. Dashboard pokazuje osobne salda, a filtr w sekcji **Operacje** ogranicza również zestaw danych drukowany lub zapisywany jako PDF. Starsze wpisy bez przypisania są zachowane jako **Nieprzypisane**.
 
+W sekcji **Operacje** można filtrować wpisy po zakresie dat, nazwie osoby lub projektu, opisie, typie oraz minimalnej i maksymalnej kwocie. Własny zakres dat zastępuje wybór okresu miesięcznego lub rocznego.
+
 ## Uruchomienie na Windows
 
 Wymagane jest Node.js 18 lub nowszy.

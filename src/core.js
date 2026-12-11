@@ -70,11 +70,21 @@ export function getPeriodRange(cycle, offset = 0, date = new Date()) {
   return { start: dateToISO(start), end: dateToISO(end) };
 }
 
-export function filterOperations(operations, cycle, offset = 0, date = new Date(), entityName = "") {
-  const range = getPeriodRange(cycle, offset, date);
+export function filterOperations(operations, cycle, offset = 0, date = new Date(), entityName = "", filters = {}) {
+  const hasCustomDateRange = Boolean(filters.dateFrom || filters.dateTo);
+  const range = hasCustomDateRange
+    ? { start: filters.dateFrom || "", end: filters.dateTo || "9999-12-31" }
+    : getPeriodRange(cycle, offset, date);
+  const normalizedName = String(filters.name || "").trim().toLocaleLowerCase("pl");
+  const normalizedDescription = String(filters.description || "").trim().toLocaleLowerCase("pl");
   return operations
     .filter(item => (!entityName || (item.entity || "Nieprzypisane") === entityName)
       && (!range || (item.date >= range.start && item.date <= range.end)))
+    .filter(item => (!normalizedName || String(item.entity || "Nieprzypisane").toLocaleLowerCase("pl").includes(normalizedName))
+      && (!normalizedDescription || String(item.description || "").toLocaleLowerCase("pl").includes(normalizedDescription))
+      && (!filters.type || item.type === filters.type)
+      && (filters.amountFrom == null || item.amountCents >= filters.amountFrom)
+      && (filters.amountTo == null || item.amountCents <= filters.amountTo))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
