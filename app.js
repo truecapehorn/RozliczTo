@@ -14,6 +14,7 @@ import {
   todayISO
 } from "./src/core.js";
 import { GoogleDriveStore } from "./src/drive.js";
+import { LocalFileStore } from "./src/localfile.js";
 
 const STORAGE_KEY = "rozliczto:data:v1";
 const SETTINGS_KEY = "rozliczto:settings:v1";
@@ -24,6 +25,7 @@ let dirtyRecords = loadDirtyRecords();
 let cycle = "monthly";
 let periodOffset = 0;
 let driveStore = new GoogleDriveStore();
+const fileStore = new LocalFileStore();
 let autoSyncTimer;
 let syncPromise;
 let syncRequested = false;
@@ -331,6 +333,7 @@ function setupEvents() {
   $("#sidebarBackdrop").addEventListener("click", () => setSidebarOpen(false));
   $("#settingsButton").addEventListener("click", () => {
     $("#clientId").value = settings.clientId || "";
+    renderSettings();
     $("#settingsDialog").showModal();
   });
 
@@ -519,10 +522,18 @@ function setupEvents() {
   });
   $("#exportPdf").addEventListener("click", exportPdf);
 
+  $("#storageMode").addEventListener("change", changeStorageMode);
+  $("#pickFile").addEventListener("click", () => chooseLocalFile("pick"));
+  $("#createFile").addEventListener("click", () => chooseLocalFile("create"));
+  $("#forgetFile").addEventListener("click", forgetLocalFile);
+  $("#saveFileManual").addEventListener("click", () => exportJson());
+  $("#shareFileManual").addEventListener("click", shareJson);
+  $("#loadFileManual").addEventListener("click", () => $("#loadFileManualInput").click());
+  $("#loadFileManualInput").addEventListener("change", mergeJsonFile);
   $("#connectGoogle").addEventListener("click", connectGoogle);
-  $("#syncNow").addEventListener("click", () => syncGoogle());
+  $("#syncNow").addEventListener("click", () => syncStorage());
   $("#syncStatus").addEventListener("click", () => {
-    if ($("#syncStatus").classList.contains("needs-auth")) syncGoogle();
+    if ($("#syncStatus").classList.contains("needs-auth")) syncStorage();
   });
   window.addEventListener("online", () => {
     prepareGoogleIdentity();
@@ -544,31 +555,115 @@ function setupEvents() {
 
 async function connectGoogle() {
   saveClientId();
-  await syncGoogle();
+  await syncStorage();
+}
+
+function persistSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
 function saveClientId() {
   const clientId = $("#clientId").value.trim();
   if (settings.clientId !== clientId) settings.driveConnectedAt = null;
   settings.clientId = clientId;
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  persistSettings();
+}
+
+// "drive" | "file" | "none". Starsze ustawienia z samym Client ID oznaczają Google Drive.
+function storageMode() {
+  if (settings.storageMode) return settings.storageMode;
+  return settings.clientId ? "drive" : "none";
+}
+
+function isSyncConfigured() {
+  const mode = storageMode();
+  if (mode === "drive") return Boolean(settings.clientId);
+  if (mode === "file") return fileStore.isSupported && Boolean(fileStore.handle);
+  return false;
+}
+
+function renderSettings() {
+  const mode = storageMode();
+  $("#storageMode").value = mode;
+  $("#driveSettings").hidden = mode !== "drive";
+  $("#fileSettings").hidden = mode !== "file";
+  $("#fileAuto").hidden = !(mode === "file" && fileStore.isSupported);
+  $("#fileManual").hidden = !(mode === "file" && !fileStore.isSupported);
+  $("#syncActions").hidden = !(mode === "drive" || (mode === "file" && fileStore.isSupported));
+  $("#fileName").textContent = fileStore.name || "brak";
+  $("#forgetFile").hidden = !fileStore.handle;
+  const canShare = typeof navigator.canShare === "function"
+    && navigator.canShare({ files: [new File(["{}"], "RozliczTo.json", { type: "application/json" })] });
+  $("#shareFileManual").hidden = !canShare;
+}
+
+function changeStorageMode() {
+  settings.storageMode = $("#storageMode").value;
+  persistSettings();
+  setSyncStatus("local");
+  renderSettings();
+  if (settings.storageMode === "drive") prepareGoogleIdentity();
+  scheduleAutoSync();
+}
+
+async function chooseLocalFile(kind) {
+  try {
+    if (kind === "pick") await fileStore.pickExisting();
+    else await fileStore.createNew();
+    renderSettings();
+    await syncStorage();
+  } catch (error) {
+    if (error?.name !== "AbortError") showToast(error.message || "Nie udało się wybrać pliku.");
+  }
+}
+
+async function forgetLocalFile() {
+  await fileStore.clear();
+  setSyncStatus("local");
+  renderSettings();
+  showToast("Plik został odłączony. Dane pozostają na tym urządzeniu.");
+}
+
+async function shareJson() {
+  const file = new File([JSON.stringify(data, null, 2)], "RozliczTo.json", { type: "application/json" });
+  try {
+    await navigator.share({ files: [file], title: "RozliczTo" });
+  } catch (error) {
+    if (error?.name !== "AbortError") showToast("Nie udało się udostępnić pliku.");
+  }
+}
+
+async function mergeJsonFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const imported = normalizeData(JSON.parse(await file.text()));
+    data = mergeData(data, imported, dirtyRecords);
+    saveData();
+    showToast("Dane z pliku zostały scalone z obecnymi.");
+  } catch {
+    showToast("Nie udało się odczytać pliku JSON.");
+  } finally {
+    event.target.value = "";
+  }
 }
 
 function scheduleAutoSync() {
-  if (!settings.clientId || !navigator.onLine) return;
+  if (!isSyncConfigured()) return;
+  if (storageMode() === "drive" && !navigator.onLine) return;
   clearTimeout(autoSyncTimer);
-  autoSyncTimer = setTimeout(() => syncGoogle({ automatic: true }), 1000);
+  autoSyncTimer = setTimeout(() => syncStorage({ automatic: true }), 1000);
 }
 
 function prepareGoogleIdentity() {
-  if (!settings.clientId || !navigator.onLine) return;
+  if (storageMode() !== "drive" || !settings.clientId || !navigator.onLine) return;
   driveStore.loadIdentityServices().catch(error => {
     setSyncStatus("local", "Google niedostępne");
     $("#syncStatus").title = error.message;
   });
 }
 
-function syncGoogle({ automatic = false } = {}) {
+function syncStorage({ automatic = false } = {}) {
   if (syncPromise) {
     syncRequested = true;
     return syncPromise;
@@ -584,13 +679,14 @@ function syncGoogle({ automatic = false } = {}) {
   return syncPromise;
 }
 
-async function performSync(automatic) {
-  if (!settings.clientId) {
-    if (!automatic) showToast("Najpierw podaj OAuth Client ID.");
-    return;
-  }
-  try {
-    setSyncStatus("syncing");
+// Zwraca { label, read, write } albo null, gdy synchronizacja nie może ruszyć
+// (brak konfiguracji lub potrzebne jest kliknięcie użytkownika).
+async function openBackend(mode, automatic) {
+  if (mode === "drive") {
+    if (!settings.clientId) {
+      if (!automatic) showToast("Najpierw podaj OAuth Client ID.");
+      return null;
+    }
     if (!driveStore.hasValidToken(settings.clientId)) {
       if (automatic) {
         setSyncStatus(
@@ -598,43 +694,87 @@ async function performSync(automatic) {
           settings.driveConnectedAt ? "Zaloguj ponownie" : "Połącz Google",
           true
         );
-        return;
+        return null;
       }
       await driveStore.connect(settings.clientId);
     }
     const fileId = await driveStore.findOrCreateFile(settings.driveFileId);
     settings.driveFileId = fileId;
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    const cloudText = await driveStore.readFile(fileId);
-    let cloudData = defaultData();
-    if (cloudText.trim()) {
-      cloudData = normalizeData(JSON.parse(cloudText));
+    persistSettings();
+    return {
+      label: "Google Drive",
+      read: () => driveStore.readFile(fileId),
+      write: payload => driveStore.writeFile(fileId, payload)
+    };
+  }
+
+  if (mode === "file") {
+    if (!fileStore.isSupported || !fileStore.handle) {
+      if (!automatic) showToast("Najpierw wybierz plik w Ustawieniach.");
+      return null;
     }
-    data = mergeData(data, cloudData, dirtyRecords);
-    const cloudSnapshot = JSON.stringify({
-      operations: cloudData.operations,
-      standingOrders: cloudData.standingOrders,
-      deletedRecords: cloudData.deletedRecords
+    if (!(await fileStore.hasPermission())) {
+      if (automatic) {
+        setSyncStatus("local", "Zezwól na dostęp do pliku", true);
+        return null;
+      }
+      if (!(await fileStore.requestPermission())) {
+        const error = new Error("Brak zgody na dostęp do pliku.");
+        error.needsAuth = true;
+        throw error;
+      }
+    }
+    return {
+      label: `plik ${fileStore.name}`,
+      read: () => fileStore.read(),
+      write: payload => fileStore.write(payload)
+    };
+  }
+
+  return null;
+}
+
+async function performSync(automatic) {
+  const mode = storageMode();
+  if (mode === "none") return;
+  try {
+    setSyncStatus("syncing");
+    const backend = await openBackend(mode, automatic);
+    if (!backend) {
+      if (!$("#syncStatus").classList.contains("needs-auth")) setSyncStatus("local");
+      return;
+    }
+    const remoteText = await backend.read();
+    let remoteData = defaultData();
+    if (remoteText.trim()) {
+      try {
+        remoteData = normalizeData(JSON.parse(remoteText));
+      } catch {
+        throw new Error("Wybrany plik nie jest poprawnym plikiem RozliczTo (JSON).");
+      }
+    }
+    data = mergeData(data, remoteData, dirtyRecords);
+    const snapshot = source => JSON.stringify({
+      operations: source.operations,
+      standingOrders: source.standingOrders,
+      deletedRecords: source.deletedRecords
     });
-    const mergedSnapshot = JSON.stringify({
-      operations: data.operations,
-      standingOrders: data.standingOrders,
-      deletedRecords: data.deletedRecords
-    });
-    if (mergedSnapshot !== cloudSnapshot) {
-      await driveStore.writeFile(fileId, data);
+    if (snapshot(data) !== snapshot(remoteData)) {
+      await backend.write(data);
     }
     clearDirtyRecords();
-    settings.driveConnectedAt = new Date().toISOString();
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    if (mode === "drive") settings.driveConnectedAt = new Date().toISOString();
+    else settings.fileSyncedAt = new Date().toISOString();
+    persistSettings();
     saveData(false);
     setSyncStatus("synced");
-    if (!automatic) showToast("Dane zostały zsynchronizowane z Google Drive.");
+    if (!automatic) showToast(`Dane zostały zsynchronizowane: ${backend.label}.`);
   } catch (error) {
-    const needsAuth = error.status === 401;
+    const needsAuth = error.status === 401 || error.needsAuth === true;
     setSyncStatus(
       "local",
-      needsAuth ? "Zaloguj ponownie" : automatic ? "Błąd synchronizacji" : "Tryb lokalny",
+      needsAuth ? (mode === "file" ? "Zezwól na dostęp do pliku" : "Zaloguj ponownie")
+        : automatic ? "Błąd synchronizacji" : "Tryb lokalny",
       needsAuth
     );
     if (automatic) $("#syncStatus").title = error.message;
@@ -697,7 +837,10 @@ function init() {
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
   }
   prepareGoogleIdentity();
-  scheduleAutoSync();
+  fileStore.load().finally(() => {
+    renderSettings();
+    scheduleAutoSync();
+  });
 }
 
 init();

@@ -21,6 +21,7 @@ Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych kon
 - `app.js` — ekran dashboardu, operacje, zlecenia stałe i synchronizacja,
 - `src/core.js` — czyste funkcje obliczeń, filtrów i kwot,
 - `src/drive.js` — integracja z Google Drive przez REST i OAuth,
+- `src/localfile.js` — zapis do lokalnego pliku (File System Access API),
 - `service-worker.js` — tryb offline i instalacja PWA,
 - `manifest.webmanifest` — konfiguracja instalacji,
 - `server.js` — lokalny serwer deweloperski,
@@ -67,6 +68,18 @@ W Chrome otwórz aplikację `https://truecapehorn.github.io/RozliczTo/`, wybierz
 ### Windows
 
 W Microsoft Edge lub Chrome otwórz aplikację, a następnie wybierz ikonę instalacji obok paska adresu lub **Menu > Zainstaluj aplikację**.
+
+## Miejsce przechowywania danych
+
+W **Ustawieniach** wybierasz, gdzie trzymany jest plik `RozliczTo.json`:
+
+- **Tylko to urządzenie** – dane zostają w pamięci przeglądarki, bez synchronizacji.
+- **Google Drive** – jak dotychczas (wymaga OAuth Client ID, opis poniżej).
+- **Plik lokalny** – plik JSON na telefonie lub komputerze:
+  - Chrome/Edge na **Windowsie**: wybierasz istniejący plik lub tworzysz nowy (np. w folderze OneDrive/Dropbox), a aplikacja zapisuje do niego automatycznie, tak jak przy Dysku Google. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji, aby zezwolić na dostęp do pliku (wymóg bezpieczeństwa przeglądarki).
+  - **Android** (Chrome nie udostępnia wyboru pliku do automatycznego zapisu): przyciski **Zapisz do pliku** / **Udostępnij plik** oraz **Wczytaj z pliku (scal)**. Wczytany plik jest scalany z danymi w aplikacji, nic nie jest nadpisywane.
+
+Zmiana miejsca przechowywania nie kasuje danych – przy kolejnej synchronizacji dane z nowego magazynu są scalane z lokalnymi.
 
 ## Konfiguracja Google Drive i OAuth
 

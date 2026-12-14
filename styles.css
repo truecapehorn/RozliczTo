@@ -283,3 +283,6 @@ dialog form { padding: 22px; }
   .print-heading::before { content: "Rozliczenie: "; color: #718096; font-weight: 500; }
   th, td { padding: 9px 12px; }
 }
+
+.settings-section[hidden], #fileAuto[hidden], #fileManual[hidden], #syncActions[hidden], #shareFileManual[hidden] { display: none; }
+select { font: inherit; }

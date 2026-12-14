@@ -260,12 +260,46 @@
           <div><p class="eyebrow">Synchronizacja i dane</p><h2>Ustawienia</h2></div>
           <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit" formnovalidate>×</button>
         </div>
-        <label class="field">Google OAuth Client ID
-          <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
+        <label class="field">Miejsce przechowywania danych
+          <select id="storageMode">
+            <option value="none">Tylko to urządzenie (bez synchronizacji)</option>
+            <option value="drive">Google Drive</option>
+            <option value="file">Plik lokalny (telefon lub komputer)</option>
+          </select>
         </label>
-        <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku. Synchronizacja działa automatycznie podczas aktywnej sesji. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby odnowić dostęp Google.</p>
-        <div class="settings-actions">
-          <button class="secondary-button" id="connectGoogle" type="button">Połącz z Google Drive</button>
+
+        <div class="settings-section" id="driveSettings" hidden>
+          <label class="field">Google OAuth Client ID
+            <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
+          </label>
+          <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku. Synchronizacja działa automatycznie podczas aktywnej sesji. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby odnowić dostęp Google.</p>
+          <div class="settings-actions">
+            <button class="secondary-button" id="connectGoogle" type="button">Połącz z Google Drive</button>
+          </div>
+        </div>
+
+        <div class="settings-section" id="fileSettings" hidden>
+          <div id="fileAuto" hidden>
+            <p class="settings-help">Dane są zapisywane w wybranym pliku JSON na tym urządzeniu (np. w folderze zsynchronizowanym z OneDrive, Dropbox lub Dyskiem Google). Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby ponownie zezwolić na dostęp do pliku.</p>
+            <p class="settings-help">Wybrany plik: <strong id="fileName">brak</strong></p>
+            <div class="settings-actions">
+              <button class="secondary-button" id="pickFile" type="button">Wybierz istniejący plik</button>
+              <button class="secondary-button" id="createFile" type="button">Utwórz nowy plik</button>
+              <button class="text-button danger" id="forgetFile" type="button">Odłącz plik</button>
+            </div>
+          </div>
+          <div id="fileManual" hidden>
+            <p class="settings-help">Ta przeglądarka (np. Chrome na Androidzie) nie pozwala aplikacji zapisywać automatycznie do wybranego pliku. Zapisz dane do pliku ręcznie albo wczytaj plik z telefonu – wczytane dane zostaną <strong>scalone</strong> z obecnymi.</p>
+            <div class="settings-actions">
+              <button class="secondary-button" id="saveFileManual" type="button">Zapisz do pliku</button>
+              <button class="secondary-button" id="shareFileManual" type="button" hidden>Udostępnij plik</button>
+              <button class="secondary-button" id="loadFileManual" type="button">Wczytaj z pliku (scal)</button>
+              <input id="loadFileManualInput" type="file" accept="application/json,.json" hidden />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-actions" id="syncActions" hidden>
           <button class="secondary-button" id="syncNow" type="button">Synchronizuj teraz</button>
         </div>
         <div class="settings-actions">
