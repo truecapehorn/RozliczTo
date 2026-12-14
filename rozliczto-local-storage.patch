@@ -1,0 +1,626 @@
+diff --git a/README.md b/README.md
+index ec44f95..98f604c 100644
+--- a/README.md
++++ b/README.md
+@@ -21,6 +21,7 @@ Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych kon
+ - `app.js` — ekran dashboardu, operacje, zlecenia stałe i synchronizacja,
+ - `src/core.js` — czyste funkcje obliczeń, filtrów i kwot,
+ - `src/drive.js` — integracja z Google Drive przez REST i OAuth,
++- `src/localfile.js` — zapis do lokalnego pliku (File System Access API),
+ - `service-worker.js` — tryb offline i instalacja PWA,
+ - `manifest.webmanifest` — konfiguracja instalacji,
+ - `server.js` — lokalny serwer deweloperski,
+@@ -68,6 +69,18 @@ W Chrome otwórz aplikację `https://truecapehorn.github.io/RozliczTo/`, wybierz
+ 
+ W Microsoft Edge lub Chrome otwórz aplikację, a następnie wybierz ikonę instalacji obok paska adresu lub **Menu > Zainstaluj aplikację**.
+ 
++## Miejsce przechowywania danych
++
++W **Ustawieniach** wybierasz, gdzie trzymany jest plik `RozliczTo.json`:
++
++- **Tylko to urządzenie** – dane zostają w pamięci przeglądarki, bez synchronizacji.
++- **Google Drive** – jak dotychczas (wymaga OAuth Client ID, opis poniżej).
++- **Plik lokalny** – plik JSON na telefonie lub komputerze:
++  - Chrome/Edge na **Windowsie**: wybierasz istniejący plik lub tworzysz nowy (np. w folderze OneDrive/Dropbox), a aplikacja zapisuje do niego automatycznie, tak jak przy Dysku Google. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji, aby zezwolić na dostęp do pliku (wymóg bezpieczeństwa przeglądarki).
++  - **Android** (Chrome nie udostępnia wyboru pliku do automatycznego zapisu): przyciski **Zapisz do pliku** / **Udostępnij plik** oraz **Wczytaj z pliku (scal)**. Wczytany plik jest scalany z danymi w aplikacji, nic nie jest nadpisywane.
++
++Zmiana miejsca przechowywania nie kasuje danych – przy kolejnej synchronizacji dane z nowego magazynu są scalane z lokalnymi.
++
+ ## Konfiguracja Google Drive i OAuth
+ 
+ 1. Wejdź do [Google Cloud Console](https://console.cloud.google.com/) i utwórz projekt.
+diff --git a/app.js b/app.js
+index d19fa9a..3b57a9e 100644
+--- a/app.js
++++ b/app.js
+@@ -14,6 +14,7 @@ import {
+   todayISO
+ } from "./src/core.js";
+ import { GoogleDriveStore } from "./src/drive.js";
++import { LocalFileStore } from "./src/localfile.js";
+ 
+ const STORAGE_KEY = "rozliczto:data:v1";
+ const SETTINGS_KEY = "rozliczto:settings:v1";
+@@ -24,6 +25,7 @@ let dirtyRecords = loadDirtyRecords();
+ let cycle = "monthly";
+ let periodOffset = 0;
+ let driveStore = new GoogleDriveStore();
++const fileStore = new LocalFileStore();
+ let autoSyncTimer;
+ let syncPromise;
+ let syncRequested = false;
+@@ -331,6 +333,7 @@ function setupEvents() {
+   $("#sidebarBackdrop").addEventListener("click", () => setSidebarOpen(false));
+   $("#settingsButton").addEventListener("click", () => {
+     $("#clientId").value = settings.clientId || "";
++    renderSettings();
+     $("#settingsDialog").showModal();
+   });
+ 
+@@ -519,10 +522,18 @@ function setupEvents() {
+   });
+   $("#exportPdf").addEventListener("click", exportPdf);
+ 
++  $("#storageMode").addEventListener("change", changeStorageMode);
++  $("#pickFile").addEventListener("click", () => chooseLocalFile("pick"));
++  $("#createFile").addEventListener("click", () => chooseLocalFile("create"));
++  $("#forgetFile").addEventListener("click", forgetLocalFile);
++  $("#saveFileManual").addEventListener("click", () => exportJson());
++  $("#shareFileManual").addEventListener("click", shareJson);
++  $("#loadFileManual").addEventListener("click", () => $("#loadFileManualInput").click());
++  $("#loadFileManualInput").addEventListener("change", mergeJsonFile);
+   $("#connectGoogle").addEventListener("click", connectGoogle);
+-  $("#syncNow").addEventListener("click", () => syncGoogle());
++  $("#syncNow").addEventListener("click", () => syncStorage());
+   $("#syncStatus").addEventListener("click", () => {
+-    if ($("#syncStatus").classList.contains("needs-auth")) syncGoogle();
++    if ($("#syncStatus").classList.contains("needs-auth")) syncStorage();
+   });
+   window.addEventListener("online", () => {
+     prepareGoogleIdentity();
+@@ -544,31 +555,115 @@ function setupEvents() {
+ 
+ async function connectGoogle() {
+   saveClientId();
+-  await syncGoogle();
++  await syncStorage();
++}
++
++function persistSettings() {
++  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+ }
+ 
+ function saveClientId() {
+   const clientId = $("#clientId").value.trim();
+   if (settings.clientId !== clientId) settings.driveConnectedAt = null;
+   settings.clientId = clientId;
+-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
++  persistSettings();
++}
++
++// "drive" | "file" | "none". Starsze ustawienia z samym Client ID oznaczają Google Drive.
++function storageMode() {
++  if (settings.storageMode) return settings.storageMode;
++  return settings.clientId ? "drive" : "none";
++}
++
++function isSyncConfigured() {
++  const mode = storageMode();
++  if (mode === "drive") return Boolean(settings.clientId);
++  if (mode === "file") return fileStore.isSupported && Boolean(fileStore.handle);
++  return false;
++}
++
++function renderSettings() {
++  const mode = storageMode();
++  $("#storageMode").value = mode;
++  $("#driveSettings").hidden = mode !== "drive";
++  $("#fileSettings").hidden = mode !== "file";
++  $("#fileAuto").hidden = !(mode === "file" && fileStore.isSupported);
++  $("#fileManual").hidden = !(mode === "file" && !fileStore.isSupported);
++  $("#syncActions").hidden = !(mode === "drive" || (mode === "file" && fileStore.isSupported));
++  $("#fileName").textContent = fileStore.name || "brak";
++  $("#forgetFile").hidden = !fileStore.handle;
++  const canShare = typeof navigator.canShare === "function"
++    && navigator.canShare({ files: [new File(["{}"], "RozliczTo.json", { type: "application/json" })] });
++  $("#shareFileManual").hidden = !canShare;
++}
++
++function changeStorageMode() {
++  settings.storageMode = $("#storageMode").value;
++  persistSettings();
++  setSyncStatus("local");
++  renderSettings();
++  if (settings.storageMode === "drive") prepareGoogleIdentity();
++  scheduleAutoSync();
++}
++
++async function chooseLocalFile(kind) {
++  try {
++    if (kind === "pick") await fileStore.pickExisting();
++    else await fileStore.createNew();
++    renderSettings();
++    await syncStorage();
++  } catch (error) {
++    if (error?.name !== "AbortError") showToast(error.message || "Nie udało się wybrać pliku.");
++  }
++}
++
++async function forgetLocalFile() {
++  await fileStore.clear();
++  setSyncStatus("local");
++  renderSettings();
++  showToast("Plik został odłączony. Dane pozostają na tym urządzeniu.");
++}
++
++async function shareJson() {
++  const file = new File([JSON.stringify(data, null, 2)], "RozliczTo.json", { type: "application/json" });
++  try {
++    await navigator.share({ files: [file], title: "RozliczTo" });
++  } catch (error) {
++    if (error?.name !== "AbortError") showToast("Nie udało się udostępnić pliku.");
++  }
++}
++
++async function mergeJsonFile(event) {
++  const file = event.target.files[0];
++  if (!file) return;
++  try {
++    const imported = normalizeData(JSON.parse(await file.text()));
++    data = mergeData(data, imported, dirtyRecords);
++    saveData();
++    showToast("Dane z pliku zostały scalone z obecnymi.");
++  } catch {
++    showToast("Nie udało się odczytać pliku JSON.");
++  } finally {
++    event.target.value = "";
++  }
+ }
+ 
+ function scheduleAutoSync() {
+-  if (!settings.clientId || !navigator.onLine) return;
++  if (!isSyncConfigured()) return;
++  if (storageMode() === "drive" && !navigator.onLine) return;
+   clearTimeout(autoSyncTimer);
+-  autoSyncTimer = setTimeout(() => syncGoogle({ automatic: true }), 1000);
++  autoSyncTimer = setTimeout(() => syncStorage({ automatic: true }), 1000);
+ }
+ 
+ function prepareGoogleIdentity() {
+-  if (!settings.clientId || !navigator.onLine) return;
++  if (storageMode() !== "drive" || !settings.clientId || !navigator.onLine) return;
+   driveStore.loadIdentityServices().catch(error => {
+     setSyncStatus("local", "Google niedostępne");
+     $("#syncStatus").title = error.message;
+   });
+ }
+ 
+-function syncGoogle({ automatic = false } = {}) {
++function syncStorage({ automatic = false } = {}) {
+   if (syncPromise) {
+     syncRequested = true;
+     return syncPromise;
+@@ -584,13 +679,14 @@ function syncGoogle({ automatic = false } = {}) {
+   return syncPromise;
+ }
+ 
+-async function performSync(automatic) {
+-  if (!settings.clientId) {
+-    if (!automatic) showToast("Najpierw podaj OAuth Client ID.");
+-    return;
+-  }
+-  try {
+-    setSyncStatus("syncing");
++// Zwraca { label, read, write } albo null, gdy synchronizacja nie może ruszyć
++// (brak konfiguracji lub potrzebne jest kliknięcie użytkownika).
++async function openBackend(mode, automatic) {
++  if (mode === "drive") {
++    if (!settings.clientId) {
++      if (!automatic) showToast("Najpierw podaj OAuth Client ID.");
++      return null;
++    }
+     if (!driveStore.hasValidToken(settings.clientId)) {
+       if (automatic) {
+         setSyncStatus(
+@@ -598,43 +694,87 @@ async function performSync(automatic) {
+           settings.driveConnectedAt ? "Zaloguj ponownie" : "Połącz Google",
+           true
+         );
+-        return;
++        return null;
+       }
+       await driveStore.connect(settings.clientId);
+     }
+     const fileId = await driveStore.findOrCreateFile(settings.driveFileId);
+     settings.driveFileId = fileId;
+-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+-    const cloudText = await driveStore.readFile(fileId);
+-    let cloudData = defaultData();
+-    if (cloudText.trim()) {
+-      cloudData = normalizeData(JSON.parse(cloudText));
++    persistSettings();
++    return {
++      label: "Google Drive",
++      read: () => driveStore.readFile(fileId),
++      write: payload => driveStore.writeFile(fileId, payload)
++    };
++  }
++
++  if (mode === "file") {
++    if (!fileStore.isSupported || !fileStore.handle) {
++      if (!automatic) showToast("Najpierw wybierz plik w Ustawieniach.");
++      return null;
+     }
+-    data = mergeData(data, cloudData, dirtyRecords);
+-    const cloudSnapshot = JSON.stringify({
+-      operations: cloudData.operations,
+-      standingOrders: cloudData.standingOrders,
+-      deletedRecords: cloudData.deletedRecords
+-    });
+-    const mergedSnapshot = JSON.stringify({
+-      operations: data.operations,
+-      standingOrders: data.standingOrders,
+-      deletedRecords: data.deletedRecords
++    if (!(await fileStore.hasPermission())) {
++      if (automatic) {
++        setSyncStatus("local", "Zezwól na dostęp do pliku", true);
++        return null;
++      }
++      if (!(await fileStore.requestPermission())) {
++        const error = new Error("Brak zgody na dostęp do pliku.");
++        error.needsAuth = true;
++        throw error;
++      }
++    }
++    return {
++      label: `plik ${fileStore.name}`,
++      read: () => fileStore.read(),
++      write: payload => fileStore.write(payload)
++    };
++  }
++
++  return null;
++}
++
++async function performSync(automatic) {
++  const mode = storageMode();
++  if (mode === "none") return;
++  try {
++    setSyncStatus("syncing");
++    const backend = await openBackend(mode, automatic);
++    if (!backend) {
++      if (!$("#syncStatus").classList.contains("needs-auth")) setSyncStatus("local");
++      return;
++    }
++    const remoteText = await backend.read();
++    let remoteData = defaultData();
++    if (remoteText.trim()) {
++      try {
++        remoteData = normalizeData(JSON.parse(remoteText));
++      } catch {
++        throw new Error("Wybrany plik nie jest poprawnym plikiem RozliczTo (JSON).");
++      }
++    }
++    data = mergeData(data, remoteData, dirtyRecords);
++    const snapshot = source => JSON.stringify({
++      operations: source.operations,
++      standingOrders: source.standingOrders,
++      deletedRecords: source.deletedRecords
+     });
+-    if (mergedSnapshot !== cloudSnapshot) {
+-      await driveStore.writeFile(fileId, data);
++    if (snapshot(data) !== snapshot(remoteData)) {
++      await backend.write(data);
+     }
+     clearDirtyRecords();
+-    settings.driveConnectedAt = new Date().toISOString();
+-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
++    if (mode === "drive") settings.driveConnectedAt = new Date().toISOString();
++    else settings.fileSyncedAt = new Date().toISOString();
++    persistSettings();
+     saveData(false);
+     setSyncStatus("synced");
+-    if (!automatic) showToast("Dane zostały zsynchronizowane z Google Drive.");
++    if (!automatic) showToast(`Dane zostały zsynchronizowane: ${backend.label}.`);
+   } catch (error) {
+-    const needsAuth = error.status === 401;
++    const needsAuth = error.status === 401 || error.needsAuth === true;
+     setSyncStatus(
+       "local",
+-      needsAuth ? "Zaloguj ponownie" : automatic ? "Błąd synchronizacji" : "Tryb lokalny",
++      needsAuth ? (mode === "file" ? "Zezwól na dostęp do pliku" : "Zaloguj ponownie")
++        : automatic ? "Błąd synchronizacji" : "Tryb lokalny",
+       needsAuth
+     );
+     if (automatic) $("#syncStatus").title = error.message;
+@@ -697,7 +837,10 @@ function init() {
+     navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+   }
+   prepareGoogleIdentity();
+-  scheduleAutoSync();
++  fileStore.load().finally(() => {
++    renderSettings();
++    scheduleAutoSync();
++  });
+ }
+ 
+ init();
+diff --git a/index.html b/index.html
+index 1d46ff5..a2d7c94 100644
+--- a/index.html
++++ b/index.html
+@@ -260,12 +260,46 @@
+           <div><p class="eyebrow">Synchronizacja i dane</p><h2>Ustawienia</h2></div>
+           <button class="icon-button" value="cancel" aria-label="Zamknij" type="submit" formnovalidate>×</button>
+         </div>
+-        <label class="field">Google OAuth Client ID
+-          <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
++        <label class="field">Miejsce przechowywania danych
++          <select id="storageMode">
++            <option value="none">Tylko to urządzenie (bez synchronizacji)</option>
++            <option value="drive">Google Drive</option>
++            <option value="file">Plik lokalny (telefon lub komputer)</option>
++          </select>
+         </label>
+-        <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku. Synchronizacja działa automatycznie podczas aktywnej sesji. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby odnowić dostęp Google.</p>
+-        <div class="settings-actions">
+-          <button class="secondary-button" id="connectGoogle" type="button">Połącz z Google Drive</button>
++
++        <div class="settings-section" id="driveSettings" hidden>
++          <label class="field">Google OAuth Client ID
++            <input id="clientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" />
++          </label>
++          <p class="settings-help">Połącz konto Google, aby dane synchronizować z plikiem <strong>RozliczTo.json</strong> na Dysku. Synchronizacja działa automatycznie podczas aktywnej sesji. Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby odnowić dostęp Google.</p>
++          <div class="settings-actions">
++            <button class="secondary-button" id="connectGoogle" type="button">Połącz z Google Drive</button>
++          </div>
++        </div>
++
++        <div class="settings-section" id="fileSettings" hidden>
++          <div id="fileAuto" hidden>
++            <p class="settings-help">Dane są zapisywane w wybranym pliku JSON na tym urządzeniu (np. w folderze zsynchronizowanym z OneDrive, Dropbox lub Dyskiem Google). Po ponownym otwarciu aplikacji dotknij komunikatu o synchronizacji u góry ekranu, aby ponownie zezwolić na dostęp do pliku.</p>
++            <p class="settings-help">Wybrany plik: <strong id="fileName">brak</strong></p>
++            <div class="settings-actions">
++              <button class="secondary-button" id="pickFile" type="button">Wybierz istniejący plik</button>
++              <button class="secondary-button" id="createFile" type="button">Utwórz nowy plik</button>
++              <button class="text-button danger" id="forgetFile" type="button">Odłącz plik</button>
++            </div>
++          </div>
++          <div id="fileManual" hidden>
++            <p class="settings-help">Ta przeglądarka (np. Chrome na Androidzie) nie pozwala aplikacji zapisywać automatycznie do wybranego pliku. Zapisz dane do pliku ręcznie albo wczytaj plik z telefonu – wczytane dane zostaną <strong>scalone</strong> z obecnymi.</p>
++            <div class="settings-actions">
++              <button class="secondary-button" id="saveFileManual" type="button">Zapisz do pliku</button>
++              <button class="secondary-button" id="shareFileManual" type="button" hidden>Udostępnij plik</button>
++              <button class="secondary-button" id="loadFileManual" type="button">Wczytaj z pliku (scal)</button>
++              <input id="loadFileManualInput" type="file" accept="application/json,.json" hidden />
++            </div>
++          </div>
++        </div>
++
++        <div class="settings-actions" id="syncActions" hidden>
+           <button class="secondary-button" id="syncNow" type="button">Synchronizuj teraz</button>
+         </div>
+         <div class="settings-actions">
+diff --git a/service-worker.js b/service-worker.js
+index 953427c..ea56027 100644
+--- a/service-worker.js
++++ b/service-worker.js
+@@ -1,4 +1,4 @@
+-const CACHE_NAME = "rozliczto-v7";
++const CACHE_NAME = "rozliczto-v8";
+ const ASSETS = [
+   "./",
+   "./index.html",
+@@ -6,6 +6,7 @@ const ASSETS = [
+   "./app.js",
+   "./src/core.js",
+   "./src/drive.js",
++  "./src/localfile.js",
+   "./manifest.webmanifest",
+   "./assets/icon.svg"
+ ];
+diff --git a/src/localfile.js b/src/localfile.js
+new file mode 100644
+index 0000000..ea36755
+--- /dev/null
++++ b/src/localfile.js
+@@ -0,0 +1,120 @@
++// Magazyn danych w pliku lokalnym (telefon / komputer) oparty o File System Access API.
++// Uchwyt do pliku jest zapamiętywany w IndexedDB, dzięki czemu po ponownym otwarciu
++// aplikacji wystarczy jedno kliknięcie, aby przywrócić zgodę na dostęp do pliku.
++
++const DB_NAME = "rozliczto-files";
++const STORE_NAME = "handles";
++const HANDLE_KEY = "data-file";
++const PICKER_TYPES = [{ description: "RozliczTo (JSON)", accept: { "application/json": [".json"] } }];
++const PERMISSION = { mode: "readwrite" };
++
++function openDb() {
++  return new Promise((resolve, reject) => {
++    const request = indexedDB.open(DB_NAME, 1);
++    request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
++    request.onsuccess = () => resolve(request.result);
++    request.onerror = () => reject(request.error);
++  });
++}
++
++async function withStore(mode, action) {
++  const db = await openDb();
++  try {
++    return await new Promise((resolve, reject) => {
++      const request = action(db.transaction(STORE_NAME, mode).objectStore(STORE_NAME));
++      request.onsuccess = () => resolve(request.result);
++      request.onerror = () => reject(request.error);
++    });
++  } finally {
++    db.close();
++  }
++}
++
++export const indexedDbPersistence = {
++  get: () => withStore("readonly", store => store.get(HANDLE_KEY)),
++  set: handle => withStore("readwrite", store => store.put(handle, HANDLE_KEY)),
++  clear: () => withStore("readwrite", store => store.delete(HANDLE_KEY))
++};
++
++export class LocalFileStore {
++  constructor({ persistence = indexedDbPersistence, env = globalThis } = {}) {
++    this.persistence = persistence;
++    this.env = env;
++    this.handle = null;
++  }
++
++  // Chrome/Edge na komputerze. Chrome na Androidzie tego API nie udostępnia.
++  get isSupported() {
++    return typeof this.env.showOpenFilePicker === "function"
++      && typeof this.env.showSaveFilePicker === "function";
++  }
++
++  get name() {
++    return this.handle?.name || "";
++  }
++
++  async load() {
++    try {
++      this.handle = (await this.persistence.get()) || null;
++    } catch {
++      this.handle = null;
++    }
++    return this.handle;
++  }
++
++  async setHandle(handle) {
++    this.handle = handle;
++    await this.persistence.set(handle);
++  }
++
++  async clear() {
++    this.handle = null;
++    await this.persistence.clear();
++  }
++
++  async pickExisting() {
++    const [handle] = await this.env.showOpenFilePicker({ types: PICKER_TYPES, multiple: false });
++    await this.setHandle(handle);
++    await this.requestPermission();
++    return handle;
++  }
++
++  async createNew(suggestedName = "RozliczTo.json") {
++    const handle = await this.env.showSaveFilePicker({ suggestedName, types: PICKER_TYPES });
++    await this.setHandle(handle);
++    await this.requestPermission();
++    return handle;
++  }
++
++  async hasPermission() {
++    if (!this.handle) return false;
++    if (typeof this.handle.queryPermission !== "function") return true;
++    return (await this.handle.queryPermission(PERMISSION)) === "granted";
++  }
++
++  // Musi być wywołane w reakcji na kliknięcie użytkownika.
++  async requestPermission() {
++    if (!this.handle) return false;
++    if (typeof this.handle.requestPermission !== "function") return true;
++    return (await this.handle.requestPermission(PERMISSION)) === "granted";
++  }
++
++  requireHandle() {
++    if (!this.handle) throw new Error("Nie wybrano pliku z danymi.");
++    return this.handle;
++  }
++
++  async read() {
++    const file = await this.requireHandle().getFile();
++    return file.text();
++  }
++
++  async write(data) {
++    const writable = await this.requireHandle().createWritable();
++    try {
++      await writable.write(JSON.stringify(data, null, 2));
++    } finally {
++      await writable.close();
++    }
++  }
++}
+diff --git a/styles.css b/styles.css
+index 309ca97..333c5e9 100644
+--- a/styles.css
++++ b/styles.css
+@@ -283,3 +283,6 @@ dialog form { padding: 22px; }
+   .print-heading::before { content: "Rozliczenie: "; color: #718096; font-weight: 500; }
+   th, td { padding: 9px 12px; }
+ }
++
++.settings-section[hidden], #fileAuto[hidden], #fileManual[hidden], #syncActions[hidden], #shareFileManual[hidden] { display: none; }
++select { font: inherit; }
+diff --git a/tests/localfile.test.js b/tests/localfile.test.js
+new file mode 100644
+index 0000000..e444ab2
+--- /dev/null
++++ b/tests/localfile.test.js
+@@ -0,0 +1,62 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { LocalFileStore } from "../src/localfile.js";
++
++function memoryPersistence() {
++  let stored = null;
++  return {
++    get: async () => stored,
++    set: async handle => { stored = handle; },
++    clear: async () => { stored = null; }
++  };
++}
++
++function fakeHandle({ text = "", permission = "granted" } = {}) {
++  const handle = {
++    name: "RozliczTo.json",
++    text,
++    permission,
++    async queryPermission() { return handle.permission; },
++    async requestPermission() { handle.permission = "granted"; return "granted"; },
++    async getFile() { return { text: async () => handle.text }; },
++    async createWritable() {
++      let buffer = "";
++      return { write: async chunk => { buffer += chunk; }, close: async () => { handle.text = buffer; } };
++    }
++  };
++  return handle;
++}
++
++test("isSupported wymaga obu okien wyboru pliku", () => {
++  assert.equal(new LocalFileStore({ env: {} }).isSupported, false);
++  assert.equal(new LocalFileStore({ env: { showOpenFilePicker() {}, showSaveFilePicker() {} } }).isSupported, true);
++});
++
++test("zapisuje i odczytuje dane z pliku", async () => {
++  const store = new LocalFileStore({ persistence: memoryPersistence(), env: {} });
++  await store.setHandle(fakeHandle());
++  await store.write({ version: 1, operations: [] });
++  assert.deepEqual(JSON.parse(await store.read()), { version: 1, operations: [] });
++});
++
++test("uchwyt pliku jest przywracany z pamięci trwałej", async () => {
++  const persistence = memoryPersistence();
++  await new LocalFileStore({ persistence, env: {} }).setHandle(fakeHandle());
++  const restored = new LocalFileStore({ persistence, env: {} });
++  assert.equal(restored.handle, null);
++  await restored.load();
++  assert.equal(restored.name, "RozliczTo.json");
++});
++
++test("zgoda na dostęp: query nie prosi, request przywraca", async () => {
++  const store = new LocalFileStore({ persistence: memoryPersistence(), env: {} });
++  await store.setHandle(fakeHandle({ permission: "prompt" }));
++  assert.equal(await store.hasPermission(), false);
++  assert.equal(await store.requestPermission(), true);
++  assert.equal(await store.hasPermission(), true);
++});
++
++test("bez wybranego pliku odczyt zgłasza błąd", async () => {
++  const store = new LocalFileStore({ persistence: memoryPersistence(), env: {} });
++  await assert.rejects(() => store.read(), /Nie wybrano pliku/);
++});
