@@ -20,16 +20,31 @@ Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych kon
 - `styles.css` — responsywny interfejs, motywy jasny i ciemny,
 - `app.js` — ekran dashboardu, operacje, zlecenia stałe i synchronizacja,
 - `src/core.js` — czyste funkcje obliczeń, filtrów i kwot,
+- `src/stats.js` — statystyki: kategoryzacja opisów, sumy miesięczne i roczne, saldo narastające, ranking,
+- `src/charts.js` — lekkie wykresy SVG/HTML bez zewnętrznych bibliotek (działają offline),
 - `src/drive.js` — integracja z Google Drive przez REST i OAuth,
 - `src/localfile.js` — zapis do lokalnego pliku (File System Access API),
 - `service-worker.js` — tryb offline i instalacja PWA,
 - `manifest.webmanifest` — konfiguracja instalacji,
 - `server.js` — lokalny serwer deweloperski,
-- `tests/core.test.js` — testy logiki.
+- `tests/core.test.js`, `tests/stats.test.js` — testy logiki.
 
 Każda operacja i płatność cykliczna może być przypisana do osoby lub projektu. Dashboard pokazuje osobne salda, a filtr w sekcji **Operacje** ogranicza również zestaw danych drukowany lub zapisywany jako PDF. Starsze wpisy bez przypisania są zachowane jako **Nieprzypisane**.
 
 W sekcji **Operacje** można filtrować wpisy po zakresie dat, nazwie osoby lub projektu, opisie, typie oraz minimalnej i maksymalnej kwocie. Własny zakres dat zastępuje wybór okresu miesięcznego lub rocznego.
+
+## Statystyki
+
+Zakładka **Statystyki** zestawia dane z `RozliczTo.json` i reaguje na zmiany na bieżąco:
+
+- filtry **Nazwa** (osoba lub projekt) i **Rok**,
+- wskaźniki: suma opłat, suma zwrotów, saldo, średnia miesięczna, najdroższy miesiąc,
+- saldo narastająco, opłaty i zwroty miesięcznie,
+- wydatki wg kategorii (z udziałem procentowym) oraz kategorie rok do roku (po wybraniu roku: miesiąc po miesiącu),
+- sezonowość mediów (prąd, gaz, woda), wydatki wg nieruchomości, zestawienie wg osób i projektów,
+- 10 największych opłat.
+
+Kategorie i nieruchomości są przypisywane automatycznie po słowach w opisie (odporne na literówki i polskie znaki). Reguły można zmienić w `CATEGORY_RULES` i `PROPERTY_RULES` w pliku `src/stats.js`; wpisy bez dopasowania trafiają do kategorii „Inne”.
 
 ## Uruchomienie na Windows
 

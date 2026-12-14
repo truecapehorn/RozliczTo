@@ -13,17 +13,22 @@ import {
   periodLabel,
   todayISO
 } from "./src/core.js";
+import { barChart, barList, legend, lineChart, PALETTE } from "./src/charts.js";
+import { computeStats, UTILITY_CATEGORIES } from "./src/stats.js";
 import { GoogleDriveStore } from "./src/drive.js";
 import { LocalFileStore } from "./src/localfile.js";
 
 const STORAGE_KEY = "rozliczto:data:v1";
 const SETTINGS_KEY = "rozliczto:settings:v1";
 const DIRTY_KEY = "rozliczto:dirty:v1";
+const VIEWS = ["dashboard", "operations", "standing", "stats"];
 let data = loadData();
 let settings = loadSettings();
 let dirtyRecords = loadDirtyRecords();
 let cycle = "monthly";
 let periodOffset = 0;
+let statsEntity = "";
+let statsYear = "";
 let driveStore = new GoogleDriveStore();
 const fileStore = new LocalFileStore();
 let autoSyncTimer;
@@ -109,6 +114,7 @@ function render() {
   renderDashboard();
   renderOperations();
   renderStanding();
+  renderStats();
   renderSuggestions();
 }
 
@@ -253,6 +259,125 @@ function renderStanding() {
   $("#standingEmpty").classList.toggle("visible", sorted.length === 0);
 }
 
+const UTILITY_COLORS = { "Prąd": "#e0a82e", "Gaz": "#d9674f", "Woda": "#3b82c4" };
+
+function formatMonthLabel(key) {
+  if (/^\d{4}$/.test(key)) return key;
+  const [year, month] = key.split("-");
+  return `${month}.${year.slice(2)}`;
+}
+
+function formatMonthLong(key) {
+  if (!/^\d{4}-\d{2}$/.test(key)) return key;
+  return new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(new Date(`${key}-15T12:00:00`));
+}
+
+function fillSelect(select, options, value) {
+  const html = options.map(([optionValue, label]) =>
+    `<option value="${escapeHtml(optionValue)}">${escapeHtml(label)}</option>`).join("");
+  if (select.dataset.html !== html) {
+    select.innerHTML = html;
+    select.dataset.html = html;
+  }
+  select.value = options.some(([optionValue]) => optionValue === value) ? value : options[0][0];
+  return select.value;
+}
+
+function renderStats() {
+  // Zakres filtrów zależy od danych: lista nazw i lat jest zawsze aktualna.
+  const entityOptions = [["", "Wszystkie"], ...[...new Set(data.operations.map(entityName))]
+    .sort((a, b) => a.localeCompare(b, "pl")).map(name => [name, name])];
+  statsEntity = fillSelect($("#statsEntity"), entityOptions, statsEntity);
+  const years = [...new Set(data.operations
+    .filter(item => !statsEntity || entityName(item) === statsEntity)
+    .map(item => item.date.slice(0, 4)))].sort().reverse();
+  statsYear = fillSelect($("#statsYear"), [["", "Wszystkie lata"], ...years.map(year => [year, year])], statsYear);
+
+  const stats = computeStats(data.operations, { entity: statsEntity, year: statsYear });
+  const empty = stats.totals.count === 0;
+  $("#statsEmpty").classList.toggle("visible", empty);
+  $("#statsContent").hidden = empty;
+  $("#statsRange").textContent = empty ? "" : `${formatDate(stats.totals.first)} – ${formatDate(stats.totals.last)} · ${stats.totals.count} operacji (${stats.totals.paymentCount} opłat, ${stats.totals.returnCount} zwrotów)`;
+  if (empty) return;
+
+  const kpis = [
+    ["Suma opłat", formatMoney(stats.totals.payments), ""],
+    ["Suma zwrotów", formatMoney(stats.totals.returns), ""],
+    ["Saldo", formatMoney(stats.totals.balance), stats.totals.balance > 0 ? "czeka na zwrot" : stats.totals.balance < 0 ? "nadwyżka zwrotów" : "rozliczone"],
+    ["Średnio miesięcznie", formatMoney(stats.totals.averageMonthlyPayments), `opłaty, ${stats.months.length} mies.`],
+    ["Najdroższy miesiąc", stats.totals.peakMonth ? formatMoney(stats.totals.peakMonth.cents) : "–", stats.totals.peakMonth ? formatMonthLong(stats.totals.peakMonth.month) : ""]
+  ];
+  $("#statsKpis").innerHTML = kpis.map(([label, value, hint]) =>
+    `<article class="stat-card"><p>${escapeHtml(label)}</p><h3>${escapeHtml(value)}</h3><span>${escapeHtml(hint) || "&nbsp;"}</span></article>`).join("");
+
+  const money = cents => formatMoney(cents);
+
+  $("#chartBalance").innerHTML = lineChart({
+    labels: stats.months,
+    series: [{ name: "Saldo", values: stats.balanceSeries, color: PALETTE[2] }],
+    area: true,
+    formatLabel: formatMonthLabel,
+    formatValue: money,
+    description: "Saldo narastająco"
+  });
+
+  const monthlySeries = [
+    { name: "Opłaty", values: stats.monthlyPayments, color: PALETTE[1] },
+    { name: "Zwroty", values: stats.monthlyReturns, color: PALETTE[0] }
+  ];
+  $("#chartMonthly").innerHTML = legend(monthlySeries) + barChart({
+    labels: stats.months,
+    series: monthlySeries,
+    formatLabel: formatMonthLabel,
+    formatValue: money,
+    description: "Opłaty i zwroty miesięcznie"
+  });
+
+  $("#chartCategories").innerHTML = stats.categories.length
+    ? barList(stats.categories.map(category => ({ label: category.name, value: category.cents })), {
+      formatValue: money, color: "palette", total: stats.totals.payments
+    })
+    : '<p class="chart-empty">Brak opłat w wybranym zakresie.</p>';
+
+  $("#categoryTrendTitle").textContent = statsYear ? `Kategorie miesięcznie, ${statsYear}` : "Kategorie rok do roku";
+  const trendSeries = stats.categories.map((category, index) => ({
+    name: category.name, values: stats.categoryByPeriod[category.name], color: PALETTE[index % PALETTE.length]
+  }));
+  $("#chartCategoryTrend").innerHTML = trendSeries.length
+    ? legend(trendSeries) + barChart({
+      labels: stats.periods, series: trendSeries, stacked: true,
+      formatLabel: formatMonthLabel, formatValue: money, description: "Kategorie w czasie"
+    })
+    : '<p class="chart-empty">Brak opłat w wybranym zakresie.</p>';
+
+  const utilitySeries = UTILITY_CATEGORIES.map(name => ({ name, values: stats.utilities[name], color: UTILITY_COLORS[name] }));
+  $("#chartUtilities").innerHTML = legend(utilitySeries) + lineChart({
+    labels: stats.months, series: utilitySeries,
+    formatLabel: formatMonthLabel, formatValue: money, description: "Koszty mediów miesięcznie"
+  });
+
+  $("#chartProperties").innerHTML = stats.properties.length
+    ? barList(stats.properties.map(property => ({ label: property.name, value: property.cents })), {
+      formatValue: money, color: "palette"
+    })
+    : '<p class="chart-empty">Żaden opis nie wskazuje lokalizacji.</p>';
+
+  $("#entityStatsCard").hidden = Boolean(statsEntity);
+  $("#statsEntities").innerHTML = stats.entities.map(entity => `<tr>
+    <td><strong>${escapeHtml(entity.name)}</strong></td>
+    <td class="align-right">${money(entity.payments)}</td>
+    <td class="align-right">${money(entity.returns)}</td>
+    <td class="align-right ${entity.balance > 0 ? "amount-positive" : entity.balance < 0 ? "amount-negative" : ""}">${money(entity.balance)}</td>
+  </tr>`).join("");
+
+  $("#statsTop").innerHTML = stats.top.map(item => `<tr>
+    <td>${formatDate(item.date)}</td>
+    <td>${escapeHtml(entityName(item))}</td>
+    <td><strong>${escapeHtml(item.description)}</strong></td>
+    <td class="align-right amount-positive">${money(item.amountCents)}</td>
+  </tr>`).join("");
+}
+
 function renderSuggestions() {
   const descriptions = new Set();
   data.operations.forEach(item => descriptions.add(item.description));
@@ -305,7 +430,7 @@ function showToast(message) {
 function navigate(view) {
   $$(".view").forEach(section => section.classList.remove("active"));
   $$(".nav-link").forEach(link => link.classList.toggle("active", link.dataset.view === view));
-  const titles = { dashboard: "Dashboard", operations: "Operacje", standing: "Zlecenia stałe" };
+  const titles = { dashboard: "Dashboard", operations: "Operacje", standing: "Zlecenia stałe", stats: "Statystyki" };
   $("#pageTitle").textContent = titles[view];
   $(`#${view}View`).classList.add("active");
   setSidebarOpen(false);
@@ -521,6 +646,8 @@ function setupEvents() {
     renderOperations();
   });
   $("#exportPdf").addEventListener("click", exportPdf);
+  $("#statsEntity").addEventListener("change", event => { statsEntity = event.target.value; renderStats(); });
+  $("#statsYear").addEventListener("change", event => { statsYear = event.target.value; renderStats(); });
 
   $("#storageMode").addEventListener("change", changeStorageMode);
   $("#pickFile").addEventListener("click", () => chooseLocalFile("pick"));
@@ -549,7 +676,7 @@ function setupEvents() {
 
   window.addEventListener("hashchange", () => {
     const view = location.hash.slice(1);
-    if (["dashboard", "operations", "standing"].includes(view)) navigate(view);
+    if (VIEWS.includes(view)) navigate(view);
   });
 }
 
@@ -831,7 +958,7 @@ function init() {
   setupEvents();
   render();
   const initialView = location.hash.slice(1);
-  navigate(["dashboard", "operations", "standing"].includes(initialView) ? initialView : "dashboard");
+  navigate(VIEWS.includes(initialView) ? initialView : "dashboard");
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js").catch(() => {});

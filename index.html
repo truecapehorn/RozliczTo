@@ -21,6 +21,7 @@
           <a class="nav-link active" href="#dashboard" data-view="dashboard">Dashboard</a>
           <a class="nav-link" href="#operations" data-view="operations">Operacje</a>
           <a class="nav-link" href="#standing" data-view="standing">Zlecenia stałe</a>
+          <a class="nav-link" href="#stats" data-view="stats">Statystyki</a>
         </nav>
         <div class="sidebar-actions">
           <button class="icon-button" id="themeButton" type="button" title="Zmień motyw" aria-label="Zmień motyw">☾</button>
@@ -185,6 +186,70 @@
             <div class="empty-state" id="standingEmpty">Brak zleceń stałych.</div>
           </div>
         </section>
+        <section class="view" id="statsView">
+          <div class="panel stats-controls">
+            <div class="stats-filters">
+              <label class="filter-field">Nazwa
+                <select id="statsEntity" aria-label="Statystyki: nazwa"></select>
+              </label>
+              <label class="filter-field">Rok
+                <select id="statsYear" aria-label="Statystyki: rok"></select>
+              </label>
+            </div>
+            <p class="stats-range" id="statsRange"></p>
+          </div>
+
+          <div class="empty-state" id="statsEmpty">Brak operacji do zestawienia dla wybranych filtrów.</div>
+          <div id="statsContent">
+            <div class="stats-kpis" id="statsKpis"></div>
+
+            <div class="stats-grid">
+              <article class="panel chart-card chart-wide">
+                <header><p class="eyebrow">Saldo</p><h2>Saldo narastająco</h2><p>Suma opłat minus suma zwrotów. Wartość dodatnia oznacza, że zwroty nie pokryły jeszcze opłat.</p></header>
+                <div class="chart-body" id="chartBalance"></div>
+              </article>
+              <article class="panel chart-card chart-wide">
+                <header><p class="eyebrow">Miesiące</p><h2>Opłaty i zwroty miesięcznie</h2><p>Kwoty w zł według miesiąca daty operacji.</p></header>
+                <div class="chart-body" id="chartMonthly"></div>
+              </article>
+              <article class="panel chart-card">
+                <header><p class="eyebrow">Struktura</p><h2>Wydatki wg kategorii</h2><p>Kategorie przypisane automatycznie po słowach w opisie.</p></header>
+                <div class="chart-body" id="chartCategories"></div>
+              </article>
+              <article class="panel chart-card">
+                <header><p class="eyebrow">Trend</p><h2 id="categoryTrendTitle">Kategorie rok do roku</h2><p>Opłaty wg okresu, układ skumulowany.</p></header>
+                <div class="chart-body" id="chartCategoryTrend"></div>
+              </article>
+              <article class="panel chart-card">
+                <header><p class="eyebrow">Media</p><h2>Prąd, gaz, woda miesięcznie</h2><p>Sezonowość kosztów mediów.</p></header>
+                <div class="chart-body" id="chartUtilities"></div>
+              </article>
+              <article class="panel chart-card">
+                <header><p class="eyebrow">Lokalizacje</p><h2>Wydatki wg nieruchomości</h2><p>Tylko wpisy, w których opis wskazuje lokalizację.</p></header>
+                <div class="chart-body" id="chartProperties"></div>
+              </article>
+              <article class="panel chart-card" id="entityStatsCard">
+                <header><p class="eyebrow">Podział</p><h2>Wg osób i projektów</h2><p>Opłaty, zwroty i saldo każdej nazwy.</p></header>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Nazwa</th><th class="align-right">Opłaty</th><th class="align-right">Zwroty</th><th class="align-right">Saldo</th></tr></thead>
+                    <tbody id="statsEntities"></tbody>
+                  </table>
+                </div>
+              </article>
+              <article class="panel chart-card chart-wide">
+                <header><p class="eyebrow">Ranking</p><h2>10 największych opłat</h2></header>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Data</th><th>Nazwa</th><th>Opis</th><th class="align-right">Kwota</th></tr></thead>
+                    <tbody id="statsTop"></tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
       </main>
     </div>
 
