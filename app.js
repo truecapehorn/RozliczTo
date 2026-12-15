@@ -15,6 +15,7 @@ import {
 } from "./src/core.js";
 import { barChart, barList, legend, lineChart, PALETTE } from "./src/charts.js";
 import { computeStats, UTILITY_CATEGORIES } from "./src/stats.js";
+import { buildPrintReport } from "./src/report.js";
 import { GoogleDriveStore } from "./src/drive.js";
 import { LocalFileStore } from "./src/localfile.js";
 
@@ -215,7 +216,6 @@ function renderOperations() {
     ? `${filters.dateFrom ? formatDate(filters.dateFrom) : "od początku"} – ${filters.dateTo ? formatDate(filters.dateTo) : "bez daty końcowej"}`
     : periodLabel(cycle, periodOffset);
   $("#periodLabel").textContent = period;
-  $("#printHeading").textContent = `${filters.name || "Wszystkie"} · ${period}`;
 
   $("#operationsTable").innerHTML = operations.map(item => {
     const isPayment = item.type === "payment";
@@ -938,19 +938,26 @@ function downloadBlob(blob, filename) {
 }
 
 function exportPdf() {
-  const operationsView = $("#operationsView");
-  const entity = $("#entityFilter").value;
   const filters = getOperationFilters();
-  const period = filters.dateFrom || filters.dateTo
-    ? `${filters.dateFrom || "początek"}-${filters.dateTo || "koniec"}`
-    : periodLabel(cycle, periodOffset);
-  operationsView.classList.add("printing");
-  document.title = `RozliczTo - ${entity || "Wszystkie"} - ${period}`;
+  const operations = filterOperations(data.operations, cycle, periodOffset, new Date(), "", filters);
+  const customRange = Boolean(filters.dateFrom || filters.dateTo);
+  const range = customRange ? null : getPeriodRange(cycle, periodOffset);
+  const periodName = customRange ? "Zakres własny" : periodLabel(cycle, periodOffset);
+  $("#printReport").innerHTML = buildPrintReport(operations, {
+    periodName,
+    rangeFrom: customRange ? filters.dateFrom : range?.start,
+    rangeTo: customRange ? filters.dateTo : range?.end,
+    filters
+  });
+  const previousTitle = document.title;
+  document.title = `RozliczTo - ${filters.name || "Wszystkie"} - ${customRange ? `${filters.dateFrom || "początek"}_${filters.dateTo || "koniec"}` : periodName}`;
+  const cleanup = () => {
+    $("#printReport").innerHTML = "";
+    document.title = previousTitle;
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
   window.print();
-  setTimeout(() => {
-    operationsView.classList.remove("printing");
-    document.title = "RozliczTo";
-  }, 500);
 }
 
 function init() {
