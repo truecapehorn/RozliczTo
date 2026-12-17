@@ -350,6 +350,18 @@ dialog form { padding: 22px; }
   .pr-summary strong { display: block; font-size: 16pt; }
   .pr-summary em { font-size: 9pt; font-style: normal; font-weight: 600; }
   .pr-summary .pr-balance { border-width: 3px; background: #e3f1ea; }
+  .pr-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .pr-chart { border: 1px solid #777; padding: 7px 8px 8px; break-inside: avoid; }
+  .pr-chart h3 { margin: 0 0 5px; font-size: 9pt; }
+  .pr-chart .chart-svg { width: 100%; height: auto; max-height: 55mm; }
+  .pr-chart .chart-grid { stroke: #bbb; }
+  .pr-chart .chart-zero { stroke: #555; }
+  .pr-chart .chart-text { fill: #333; }
+  .pr-chart .chart-legend { font-size: 7.5pt; }
+  .pr-chart .bar-list { gap: 5px; padding-top: 2px; }
+  .pr-chart .bar-list li { grid-template-columns: 38% 1fr auto; gap: 6px; font-size: 8pt; }
+  .pr-chart .bar-list-track { height: 7px; background: #ddd; }
+  .pr-chart .bar-list-value small { color: #555; }
   .pr-table { width: 100%; border-collapse: collapse; }
   .pr-table th, .pr-table td { padding: 5px 7px; border-bottom: 1px solid #999; text-align: left; vertical-align: top; }
   .pr-table thead { display: table-header-group; }

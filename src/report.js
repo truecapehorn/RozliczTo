@@ -1,4 +1,6 @@
 import { formatMoney, operationBalance } from "./core.js";
+import { barChart, barList, legend, lineChart, PALETTE } from "./charts.js";
+import { computeStats, UTILITY_CATEGORIES } from "./stats.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
@@ -66,6 +68,48 @@ export function buildPrintReport(operations, opts = {}) {
       }).join("")}</tbody>
     </table>` : "";
 
+  const stats = computeStats(operations, { entity: filters.name || "" });
+  const money = cents => formatMoney(cents);
+  const formatMonth = month => {
+    if (!/^\d{4}-\d{2}$/.test(month)) return month;
+    return new Intl.DateTimeFormat("pl-PL", { month: "short", year: "numeric" })
+      .format(new Date(`${month}-15T12:00:00`));
+  };
+  const monthlySeries = [
+    { name: "Opłaty", values: stats.monthlyPayments, color: PALETTE[1] },
+    { name: "Zwroty", values: stats.monthlyReturns, color: PALETTE[0] }
+  ];
+  const utilityColors = { "Prąd": PALETTE[4], "Gaz": PALETTE[1], "Woda": PALETTE[2] };
+  const utilitySeries = UTILITY_CATEGORIES.map(name => ({
+    name,
+    values: stats.utilities[name],
+    color: utilityColors[name]
+  }));
+  const charts = operations.length ? `
+  <h2>Statystyki okresu</h2>
+  <div class="pr-charts">
+    <section class="pr-chart">
+      <h3>Opłaty i zwroty miesięcznie</h3>
+      ${legend(monthlySeries)}
+      ${barChart({ labels: stats.months, series: monthlySeries, formatLabel: formatMonth, formatValue: money, description: "Opłaty i zwroty miesięcznie" })}
+    </section>
+    <section class="pr-chart">
+      <h3>Saldo narastające</h3>
+      ${lineChart({ labels: stats.months, series: [{ name: "Saldo", values: stats.balanceSeries, color: PALETTE[2] }], area: true, formatLabel: formatMonth, formatValue: money, description: "Saldo narastające" })}
+    </section>
+    <section class="pr-chart">
+      <h3>Opłaty według kategorii</h3>
+      ${stats.categories.length
+        ? barList(stats.categories.map(category => ({ label: category.name, value: category.cents })), { formatValue: money, color: "palette", total: stats.totals.payments })
+        : '<p class="pr-empty">Brak opłat w wybranym okresie.</p>'}
+    </section>
+    <section class="pr-chart">
+      <h3>Koszty mediów miesięcznie</h3>
+      ${legend(utilitySeries)}
+      ${lineChart({ labels: stats.months, series: utilitySeries, formatLabel: formatMonth, formatValue: money, description: "Koszty mediów miesięcznie" })}
+    </section>
+  </div>` : "";
+
   const showWho = entities.length > 1;
   const rows = operations.map((item, i) => `
       <tr>
@@ -100,6 +144,8 @@ export function buildPrintReport(operations, opts = {}) {
   </div>
 
   ${perEntity}
+
+  ${charts}
 
   <h2>Wykaz rozliczeń</h2>
   ${operations.length === 0 ? `<p class="pr-empty">Brak operacji w wybranym okresie.</p>` : `

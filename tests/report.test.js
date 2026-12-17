@@ -22,3 +22,13 @@ test("raport dla jednej osoby nie ma kolumny Z kim i escapuje HTML", () => {
   assert.doesNotMatch(html, /<th>Z kim<\/th>/);
   assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
 });
+
+test("raport zawiera wykresy statystyk dla operacji okresu", () => {
+  const html = buildPrintReport(ops, { periodName: "grudzień 2026", filters: {} });
+  assert.match(html, /Statystyki okresu/);
+  assert.match(html, /Opłaty i zwroty miesięcznie/);
+  assert.match(html, /Saldo narastające/);
+  assert.match(html, /Opłaty według kategorii/);
+  assert.match(html, /Koszty mediów miesięcznie/);
+  assert.match(html, /<svg/);
+});
