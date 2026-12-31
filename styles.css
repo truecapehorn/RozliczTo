@@ -48,9 +48,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .nav { display: grid; gap: 6px; margin-top: 42px; }
 .nav-link { color: #b9c3d4; text-decoration: none; padding: 12px 14px; border-radius: 10px; font-weight: 650; }
 .nav-link:hover, .nav-link.active { color: #fff; background: rgba(255,255,255,.09); }
-.sidebar-actions { margin-top: auto; display: flex; gap: 8px; }
+.sidebar-actions { margin-top: auto; display: grid; grid-template-columns: repeat(2, 42px); justify-items: center; gap: 8px; width: max-content; }
 .sidebar-actions .icon-button { color: #fff; border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.06); }
-.app-version { margin-left: auto; align-self: flex-end; color: #8b97ab; font-size: .75rem; }
+.app-version { grid-column: 1 / -1; color: #cbd5e1; font-size: .68rem; font-weight: 600; letter-spacing: .03em; }
 
 .main-content { min-width: 0; padding: 26px clamp(20px, 4vw, 56px) 48px; }
 .sidebar-backdrop { display: none; }
@@ -321,7 +321,7 @@ dialog form { padding: 22px; }
 }
 
 @page { size: A4 landscape; margin: 14mm 14mm 16mm;
-  @bottom-left { content: "RozliczTo v13"; font: 8pt sans-serif; color: #444; }
+  @bottom-left { content: "RozliczTo v14"; font: 8pt sans-serif; color: #444; }
   @bottom-right { content: "Strona " counter(page) " / " counter(pages); font: 8pt sans-serif; color: #444; }
 }
 
