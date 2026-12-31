@@ -28,7 +28,7 @@ test("raport dodaje kolumnę salda narastającego", () => {
     { type: "payment", description: "Nowsza opłata", entity: "Tata", amountCents: 10000, date: "2026-12-09" },
     { type: "return", description: "Zwrot", entity: "Tata", amountCents: 3000, date: "2026-12-07" }
   ], { periodName: "grudzień 2026", filters: { name: "Tata" } });
-  assert.match(html, /<th class="r">Saldo<\/th>/);
+  assert.match(html, /<th class="r pr-balance">Saldo<\/th>/);
   assert.match(html, /Nowsza opłata[\s\S]*100,00\s*zł[\s\S]*70,00\s*zł/);
   assert.match(html, /Zwrot[\s\S]*−30,00\s*zł[\s\S]*-30,00\s*zł/);
 });

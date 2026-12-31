@@ -325,10 +325,10 @@ dialog form { padding: 22px; }
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 12mm; }
-  html, body { background: #fff !important; color: #000; }
+  @page { size: A4 landscape; margin: 8mm; }
+  html, body { width: 100%; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #000; }
   body > *:not(#printReport) { display: none !important; }
-  .print-report { display: block; font: 10pt/1.35 "Segoe UI", Arial, sans-serif; color: #000;
+  .print-report { display: block; width: 100%; max-width: none; box-sizing: border-box; font: 10pt/1.35 "Segoe UI", Arial, sans-serif; color: #000;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-report h1 { margin: 2px 0 0; font-size: 20pt; }
   .print-report h2 { margin: 16px 0 6px; font-size: 11pt; text-transform: uppercase; letter-spacing: .04em;
@@ -364,7 +364,15 @@ dialog form { padding: 22px; }
   .pr-chart .bar-list-track { height: 7px; background: #ddd; }
   .pr-chart .bar-list-value small { color: #555; }
   .pr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .pr-table th, .pr-table td { padding: 5px 7px; border-bottom: 1px solid #999; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .pr-table th, .pr-table td { padding: 4px 5px; border-bottom: 1px solid #999; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .pr-list .pr-lp { width: 7%; }
+  .pr-list .pr-date { width: 13%; }
+  .pr-list .pr-person { width: 12%; }
+  .pr-list .pr-description { width: 34%; }
+  .pr-list .pr-type { width: 12%; }
+  .pr-list .pr-amount { width: 12%; }
+  .pr-list .pr-balance { width: 10%; }
+  .pr-list:not(.pr-list-with-person) .pr-description { width: 46%; }
   .pr-table thead { display: table-header-group; }
   .pr-table thead th { background: #dcdcdc; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000;
     font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; }

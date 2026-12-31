@@ -123,13 +123,13 @@ export function buildPrintReport(operations, opts = {}) {
 
   const rows = operations.map((item, i) => `
       <tr>
-        <td class="c">${i + 1}</td>
-        <td class="nw">${fmtDate(item.date)}</td>
-        ${showWho ? `<td>${esc(entityOf(item))}</td>` : ""}
-        <td>${esc(item.description)}</td>
-        <td class="c">${item.type === "payment" ? "Opłata" : "Zwrot"}</td>
-        <td class="r nw"><strong>${signed(item)}</strong></td>
-        <td class="r nw"><strong>${formatMoney(balances[i])}</strong></td>
+        <td class="c pr-lp">${i + 1}</td>
+        <td class="nw pr-date">${fmtDate(item.date)}</td>
+        ${showWho ? `<td class="pr-person">${esc(entityOf(item))}</td>` : ""}
+        <td class="pr-description">${esc(item.description)}</td>
+        <td class="c pr-type">${item.type === "payment" ? "Opłata" : "Zwrot"}</td>
+        <td class="r nw pr-amount"><strong>${signed(item)}</strong></td>
+        <td class="r nw pr-balance"><strong>${formatMoney(balances[i])}</strong></td>
       </tr>`).join("");
 
   return `
@@ -160,8 +160,8 @@ export function buildPrintReport(operations, opts = {}) {
 
   <h2>Wykaz rozliczeń</h2>
   ${operations.length === 0 ? `<p class="pr-empty">Brak operacji w wybranym okresie.</p>` : `
-  <table class="pr-table pr-list">
-    <thead><tr><th class="c">Lp.</th><th>Data</th>${showWho ? "<th>Z kim</th>" : ""}<th>Opis</th><th class="c">Typ</th><th class="r">Kwota</th><th class="r">Saldo</th></tr></thead>
+  <table class="pr-table pr-list${showWho ? " pr-list-with-person" : ""}">
+    <thead><tr><th class="c pr-lp">Lp.</th><th class="pr-date">Data</th>${showWho ? '<th class="pr-person">Z kim</th>' : ""}<th class="pr-description">Opis</th><th class="c pr-type">Typ</th><th class="r pr-amount">Kwota</th><th class="r pr-balance">Saldo</th></tr></thead>
     <tbody>${rows}
       <tr class="pr-total"><td colspan="${showWho ? 6 : 5}" class="r">Saldo okresu (opłaty − zwroty)</td><td class="r nw">${formatMoney(balance)}</td></tr>
     </tbody>
