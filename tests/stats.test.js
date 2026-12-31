@@ -24,7 +24,10 @@ test("categorize rozpoznaje kategorie mimo literówek i polskich znaków", () =>
 
 test("propertyOf wyciąga lokalizację z opisu", () => {
   assert.equal(propertyOf("Gaz Czerwonego Kapturka"), "Czerwonego Kapturka");
-  assert.equal(propertyOf("pge kleosin"), "Kleosin");
+  assert.equal(propertyOf("pge kleosin"), "Zambrowska");
+  assert.equal(propertyOf("Woda klosin"), "Zambrowska");
+  assert.equal(propertyOf("PGE kolsin"), "Zambrowska");
+  assert.equal(propertyOf("Prąd zambrowska"), "Zambrowska");
   assert.equal(propertyOf("Woda Rajgród"), "Rajgród");
   assert.equal(propertyOf("Paliwo"), null);
 });

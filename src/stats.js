@@ -27,10 +27,9 @@ export const OTHER_CATEGORY = "Inne";
 
 export const PROPERTY_RULES = [
   { name: "Czerwonego Kapturka", pattern: /czerwon|kapturk|\bczerw\b|\bczere\b|\bczer\b/ },
-  { name: "Kleosin", pattern: /kleosin|klosin|kolsin|klosi\b|kleo/ },
   { name: "Traugutta", pattern: /traugut/ },
   { name: "Rajgród", pattern: /rajgr/ },
-  { name: "Zambrowska", pattern: /zambr|\bzamb\b/ },
+  { name: "Zambrowska", pattern: /zambr|\bzamb\b|kleosin|klosin|kolsin|klosi\b|kleo/ },
   { name: "Dobrzyniewo", pattern: /dobrzyn/ },
   { name: "Białystok", pattern: /bialystok/ }
 ];
