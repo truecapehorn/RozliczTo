@@ -50,6 +50,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .nav-link:hover, .nav-link.active { color: #fff; background: rgba(255,255,255,.09); }
 .sidebar-actions { margin-top: auto; display: flex; gap: 8px; }
 .sidebar-actions .icon-button { color: #fff; border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.06); }
+.app-version { margin-left: auto; align-self: flex-end; color: #8b97ab; font-size: .75rem; }
 
 .main-content { min-width: 0; padding: 26px clamp(20px, 4vw, 56px) 48px; }
 .sidebar-backdrop { display: none; }
