@@ -42,3 +42,14 @@ test("raport zawiera wykresy statystyk dla operacji okresu", () => {
   assert.match(html, /Koszty mediów miesięcznie/);
   assert.match(html, /<svg/);
 });
+
+test("saldo w obrębie jednego dnia narasta od dołu tabeli", () => {
+  const item = (date, type, amountCents) => ({ date, type, amountCents, description: "x", entity: "Tata" });
+  const html = buildPrintReport([
+    item("2026-12-07", "return", 50000),
+    item("2026-11-30", "payment", 11700),
+    item("2026-11-30", "return", 130000)
+  ], {});
+  const balances = [...html.matchAll(/pr-balance"><strong>([^<]*)/g)].map(match => match[1].replace(/\s/g, ""));
+  assert.deepEqual(balances, ["-1683,00zł", "-1183,00zł", "-1300,00zł"]);
+});
