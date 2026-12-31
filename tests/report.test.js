@@ -30,6 +30,7 @@ test("raport dodaje kolumnę salda narastającego", () => {
   ], { periodName: "grudzień 2026", filters: { name: "Tata" } });
   assert.match(html, /<th class="r">Saldo<\/th>/);
   assert.match(html, /Nowsza opłata[\s\S]*100,00\s*zł[\s\S]*70,00\s*zł/);
+  assert.match(html, /Zwrot[\s\S]*−30,00\s*zł[\s\S]*-30,00\s*zł/);
 });
 
 test("raport zawiera wykresy statystyk dla operacji okresu", () => {
