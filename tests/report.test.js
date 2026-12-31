@@ -23,6 +23,15 @@ test("raport dla jednej osoby nie ma kolumny Z kim i escapuje HTML", () => {
   assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
 });
 
+test("raport dodaje kolumnę salda narastającego", () => {
+  const html = buildPrintReport([
+    { type: "payment", description: "Nowsza opłata", entity: "Tata", amountCents: 10000, date: "2026-12-09" },
+    { type: "return", description: "Zwrot", entity: "Tata", amountCents: 3000, date: "2026-12-07" }
+  ], { periodName: "grudzień 2026", filters: { name: "Tata" } });
+  assert.match(html, /<th class="r">Saldo<\/th>/);
+  assert.match(html, /Nowsza opłata[\s\S]*100,00\s*zł[\s\S]*70,00\s*zł/);
+});
+
 test("raport zawiera wykresy statystyk dla operacji okresu", () => {
   const html = buildPrintReport(ops, { periodName: "grudzień 2026", filters: {} });
   assert.match(html, /Statystyki okresu/);

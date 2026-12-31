@@ -111,6 +111,16 @@ export function buildPrintReport(operations, opts = {}) {
   </div>` : "";
 
   const showWho = entities.length > 1;
+  const chronological = operations
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => (a.item.date || "").localeCompare(b.item.date || "") || a.index - b.index);
+  let runningBalance = 0;
+  const balances = new Array(operations.length);
+  chronological.forEach(({ item, index }) => {
+    runningBalance += item.type === "payment" ? item.amountCents : -item.amountCents;
+    balances[index] = runningBalance;
+  });
+
   const rows = operations.map((item, i) => `
       <tr>
         <td class="c">${i + 1}</td>
@@ -119,6 +129,7 @@ export function buildPrintReport(operations, opts = {}) {
         <td>${esc(item.description)}</td>
         <td class="c">${item.type === "payment" ? "Opłata" : "Zwrot"}</td>
         <td class="r nw"><strong>${signed(item)}</strong></td>
+        <td class="r nw"><strong>${formatMoney(balances[i])}</strong></td>
       </tr>`).join("");
 
   return `
@@ -150,9 +161,9 @@ export function buildPrintReport(operations, opts = {}) {
   <h2>Wykaz rozliczeń</h2>
   ${operations.length === 0 ? `<p class="pr-empty">Brak operacji w wybranym okresie.</p>` : `
   <table class="pr-table pr-list">
-    <thead><tr><th class="c">Lp.</th><th>Data</th>${showWho ? "<th>Z kim</th>" : ""}<th>Opis</th><th class="c">Typ</th><th class="r">Kwota</th></tr></thead>
+    <thead><tr><th class="c">Lp.</th><th>Data</th>${showWho ? "<th>Z kim</th>" : ""}<th>Opis</th><th class="c">Typ</th><th class="r">Kwota</th><th class="r">Saldo</th></tr></thead>
     <tbody>${rows}
-      <tr class="pr-total"><td colspan="${showWho ? 5 : 4}" class="r">Saldo okresu (opłaty − zwroty)</td><td class="r nw">${formatMoney(balance)}</td></tr>
+      <tr class="pr-total"><td colspan="${showWho ? 6 : 5}" class="r">Saldo okresu (opłaty − zwroty)</td><td class="r nw">${formatMoney(balance)}</td></tr>
     </tbody>
   </table>`}
   <p class="pr-note">Saldo dodatnie = kwota, którą rozliczana osoba nadal jest winna zwrócić. Opłaty oznaczono „+”, zwroty „−”.</p>`;
