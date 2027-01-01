@@ -320,8 +320,8 @@ dialog form { padding: 22px; }
   .chart-card th, .chart-card td { padding: 12px 14px; }
 }
 
-@page { size: A4 landscape; margin: 14mm 14mm 16mm;
-  @bottom-left { content: "RozliczTo v14"; font: 8pt sans-serif; color: #444; }
+@page { size: A4 portrait; margin: 14mm 14mm 16mm;
+  @bottom-left { content: "RozliczTo v15"; font: 8pt sans-serif; color: #444; }
   @bottom-right { content: "Strona " counter(page) " / " counter(pages); font: 8pt sans-serif; color: #444; }
 }
 
