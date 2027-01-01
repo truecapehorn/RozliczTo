@@ -14,6 +14,7 @@ import {
   todayISO
 } from "./src/core.js";
 import { barChart, barList, legend, lineChart, PALETTE } from "./src/charts.js";
+import { advanceOrder, bookDueOrders, occurrenceId } from "./src/standing.js";
 import { computeStats, UTILITY_CATEGORIES } from "./src/stats.js";
 import { buildPrintReport } from "./src/report.js";
 import { GoogleDriveStore } from "./src/drive.js";
@@ -411,12 +412,20 @@ function openStanding(order = null) {
   setTimeout(() => $("#standingDescription").focus(), 50);
 }
 
-function nextDate(dateString, frequency) {
-  const date = new Date(`${dateString}T12:00:00`);
-  const add = frequency === "quarterly" ? 3 : frequency === "yearly" ? 12 : 1;
-  date.setMonth(date.getMonth() + add);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
+function bookDue() {
+  const result = bookDueOrders(data, todayISO());
+  if (!result.changed) return 0;
+  data = result.data;
+  if (result.booked.length) showToast(`Zaksięgowano automatycznie: ${result.booked.length}.`);
+  return result.booked.length;
+}
+
+// Bez synchronizacji księguje od razu; z synchronizacją dopiero po scaleniu danych (performSync).
+function bookDueLocally() {
+  if (storageMode() !== "none") return;
+  const before = data;
+  bookDue();
+  if (data !== before) saveData(false);
 }
 
 function showToast(message) {
@@ -532,6 +541,7 @@ function setupEvents() {
       description,
       amountCents,
       nextDate: $("#standingDate").value,
+      day: Number($("#standingDate").value.slice(8, 10)),
       frequency: $("#standingFrequency").value,
       updatedAt: new Date().toISOString()
     };
@@ -540,6 +550,7 @@ function setupEvents() {
       : [...data.standingOrders, order];
     markDirty("standingOrders", order.id);
     saveData();
+    bookDueLocally();
     $("#standingDialog").close();
     showToast(id ? "Zlecenie zostało zaktualizowane." : "Zlecenie zostało dodane.");
   });
@@ -588,7 +599,9 @@ function setupEvents() {
     if (bookButton) {
       const order = data.standingOrders.find(item => item.id === bookButton.dataset.bookStanding);
       if (order) {
-        const operationId = createId("operation");
+        const id = occurrenceId(order);
+        const taken = [...data.operations, ...data.deletedRecords].some(item => item.id === id);
+        const operationId = taken ? createId("operation") : id;
         data.operations = [...data.operations, {
           id: operationId,
           type: "payment",
@@ -600,7 +613,7 @@ function setupEvents() {
           updatedAt: new Date().toISOString()
         }];
         data.standingOrders = data.standingOrders.map(item => item.id === order.id
-          ? { ...item, nextDate: nextDate(item.nextDate, item.frequency) }
+          ? advanceOrder(item)
           : item);
         markDirty("standingOrders", order.id);
         markDirty("operations", operationId);
@@ -666,9 +679,9 @@ function setupEvents() {
     prepareGoogleIdentity();
     scheduleAutoSync();
   });
-  window.addEventListener("focus", scheduleAutoSync);
+  window.addEventListener("focus", () => { bookDueLocally(); scheduleAutoSync(); });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) scheduleAutoSync();
+    if (!document.hidden) { bookDueLocally(); scheduleAutoSync(); }
   });
   $("#exportJson").addEventListener("click", exportJson);
   $("#importJson").addEventListener("click", () => $("#importJsonFile").click());
@@ -881,6 +894,7 @@ async function performSync(automatic) {
       }
     }
     data = mergeData(data, remoteData, dirtyRecords);
+    bookDue();
     const snapshot = source => JSON.stringify({
       operations: source.operations,
       standingOrders: source.standingOrders,
@@ -973,6 +987,7 @@ function init() {
   prepareGoogleIdentity();
   fileStore.load().finally(() => {
     renderSettings();
+    bookDueLocally();
     scheduleAutoSync();
   });
 }

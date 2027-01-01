@@ -321,7 +321,7 @@ dialog form { padding: 22px; }
 }
 
 @page { size: A4 portrait; margin: 14mm 14mm 16mm;
-  @bottom-left { content: "RozliczTo v15"; font: 8pt sans-serif; color: #444; }
+  @bottom-left { content: "RozliczTo v16"; font: 8pt sans-serif; color: #444; }
   @bottom-right { content: "Strona " counter(page) " / " counter(pages); font: 8pt sans-serif; color: #444; }
 }
 

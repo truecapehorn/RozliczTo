@@ -1,4 +1,4 @@
-const CACHE_NAME = "rozliczto-v15";
+const CACHE_NAME = "rozliczto-v16";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const ASSETS = [
   "./src/charts.js",
   "./src/localfile.js",
   "./src/report.js",
+  "./src/standing.js",
   "./manifest.webmanifest",
   "./assets/icon.svg"
 ];

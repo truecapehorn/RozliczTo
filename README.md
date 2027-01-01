@@ -21,6 +21,7 @@ Alternatywą byłby Flutter, który wymaga większego środowiska i osobnych kon
 - `app.js` — ekran dashboardu, operacje, zlecenia stałe i synchronizacja,
 - `src/core.js` — czyste funkcje obliczeń, filtrów i kwot,
 - `src/stats.js` — statystyki: kategoryzacja opisów, sumy miesięczne i roczne, saldo narastające, ranking,
+- `src/standing.js` — automatyczne księgowanie zleceń stałych w terminie (przy otwarciu aplikacji, zaległe z datą terminu),
 - `src/charts.js` — lekkie wykresy SVG/HTML bez zewnętrznych bibliotek (działają offline),
 - `src/drive.js` — integracja z Google Drive przez REST i OAuth,
 - `src/localfile.js` — zapis do lokalnego pliku (File System Access API),
